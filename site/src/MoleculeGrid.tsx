@@ -2,7 +2,7 @@ import {useId,useMemo} from 'react';
 import {useParameter} from './parameters.ts';
 import {CompactExpansion} from './CompactExpansion.tsx';
 import {coefficientColor,productFillColor,textInk,whiteFill} from './compact.ts';
-import {DIRECT_COLORS} from './productPalette.ts';
+import {primePowerColor} from './primeColors.ts';
 import {moleculeSharing,type MoleculeSource} from './moleculeModel.ts';
 import type {Construction} from './visual.ts';
 
@@ -11,10 +11,21 @@ export function MoleculeGrid({source,components,sharing,selected,onSelect,en}:{s
  const c=useMemo<Construction>(()=>({...source,products:source.products.map(p=>({...p,group:null})),shape:'published',faces_a:source.planes.A.length,faces_b:source.planes.B.length,holes:{count:null,share:null},carry:false,block_shift:false,source_sha256:''}),[source]);
  const cell=66,left=82,top=52,n=source.weights.B.length,m=source.weights.A.length;
  const width=left+n*cell+16,height=top+m*cell+24,uid=useId().replace(/[^a-zA-Z0-9_-]/g,'');
- const color=(i:number)=>DIRECT_COLORS[i%DIRECT_COLORS.length];
+ const color=(i:number)=>primePowerColor(components[i]);
  // A cell that several components use is hatched with the colours of those components, in their order.
  const hatch=(owners:number[])=>`${uid}-hatch-${owners.join('-')}`;
  const stripe=6,hatchTint=.55;
+ // In the component view a product takes the colour of the component it serves; a product that serves several is hatched in their colours.
+ const productOwners=(t:number)=>components.flatMap((_,i)=>sharing.terms[t]?.[i]===true?[i]:[]);
+ const hatchCss=(owners:number[])=>`repeating-linear-gradient(45deg,${owners.map((o,i)=>`${whiteFill(color(o),hatchTint)} ${i*stripe}px ${(i+1)*stripe}px`).join(',')})`;
+ const productInk=(t:number)=>{if(mode==='products')return coefficientColor(c,t);const owners=productOwners(t);return owners.length===1?color(owners[0]):owners.length>1?'#1A1A1A':'#9E9E9E';};
+ const productStyle=(t:number)=>{
+  const borderWidth=selected===t?3:2;
+  if(mode==='products')return {border:`${borderWidth}px solid ${coefficientColor(c,t)}`,background:productFillColor(c,t),color:textInk(coefficientColor(c,t))};
+  const owners=productOwners(t);
+  if(owners.length===1){const k=color(owners[0]);return {border:`${borderWidth}px solid ${k}`,background:whiteFill(k,.30),color:textInk(k)};}
+  return {border:`${borderWidth}px solid ${productInk(t)}`,background:owners.length>1?hatchCss(owners):'#ffffff',color:'#1A1A1A'};
+ };
  const product=selected===null?undefined:source.products[selected];
  const names=(uses:(boolean|null)[])=>components.filter((_,i)=>uses[i]===true).join(', ')||'—';
  const render=(component:number|null)=>{
@@ -43,7 +54,7 @@ export function MoleculeGrid({source,components,sharing,selected,onSelect,en}:{s
      <text x={xx+cell/2} y={yy+44} textAnchor="middle" fontSize="10" fill={textInk(mode==='products'?'#1A1A1A':ink,fill)}>{covered.length>4?`${covered.slice(0,3).map(t=>'T'+t).join(',')}…`:label|| (unknown?'?':'0')}</text>
      {shared&&component===null&&<text x={xx+cell-5} y={yy+13} textAnchor="end" fontSize="10" fill="#1A1A1A" paintOrder="stroke" stroke="#ffffff" strokeWidth="2">●</text>}
      {unknown&&covered.length>0&&<text x={xx+5} y={yy+13} fontSize="10">?</text>}
-     {active&&<rect x={xx+2} y={yy+2} width={cell-4} height={cell-4} fill="none" stroke={coefficientColor(c,selected!)} strokeWidth="3"/>}
+     {active&&<rect x={xx+2} y={yy+2} width={cell-4} height={cell-4} fill="none" stroke={productInk(selected!)} strokeWidth="3"/>}
      <title>{`${label||'—'}; ${en?'components':'成分'}: ${owners.map(i=>components[i]).join(', ')||'—'}${shared?(en?'; one product contributes to multiple components':'; 同じ積が複数の成分に寄与'):''}${unknown?(en?'; term-wise correspondence not shown for some components':'; 項ごとの対応を示せない成分を含む'):''}`}</title>
     </g>;
    }))}
@@ -52,9 +63,9 @@ export function MoleculeGrid({source,components,sharing,selected,onSelect,en}:{s
  return <section className="molecule-grid-view" data-molecule-grid-view>
   <h4>{en?'Limb-pair grid: products and shared contributions':'リムの組の格子：積と共有する部分'}</h4>
   <label>{en?'Cell colours':'セルの色'} <select aria-label="molecule grid color" value={mode} onChange={e=>setMode(e.target.value as 'components'|'products')}><option value="components">{en?'Components and overlap':'成分と重なる部分'}</option><option value="products">{en?'Saved products (Expansion colours)':'保存した積（Expansion の配色）'}</option></select></label>
-  <div className="molecule-grid-legend">{components.map((q,i)=><span key={q} style={{background:whiteFill(color(i),.30),color:textInk(color(i))}}>mod {q}{sharing.status[i]!=='checked'?' ?':''}</span>)}<span data-hatch-legend style={{background:`repeating-linear-gradient(45deg,${components.slice(0,Math.max(2,Math.min(components.length,3))).map((_,i)=>`${whiteFill(color(i),hatchTint)} ${i*stripe}px ${(i+1)*stripe}px`).join(',')})`,color:'#1A1A1A'}}>{en?'Multiple components: hatched in their colours':'複数の成分：その成分の色の斜線'}</span><span>● {en?'Same product shared':'同じ積を共有'}</span></div>
+  <div className="molecule-grid-legend">{components.map((q,i)=><span key={q} style={{background:whiteFill(color(i),.30),color:textInk(color(i))}}>mod {q}{sharing.status[i]!=='checked'?' ?':''}</span>)}<span data-hatch-legend style={{background:hatchCss(components.slice(0,Math.max(2,Math.min(components.length,3))).map((_,i)=>i)),color:'#1A1A1A'}}>{en?'Multiple components: hatched in their colours':'複数の成分：その成分の色の斜線'}</span><span>● {en?'Same product shared':'同じ積を共有'}</span></div>
   <div className="molecule-grid-main">{render(null)}</div>
-  <div className="compact-products">{source.products.map((_,t)=><button type="button" key={t} data-molecule-product={t} aria-pressed={selected===t} onClick={()=>onSelect(selected===t?null:t)} style={{border:`${selected===t?3:2}px solid ${coefficientColor(c,t)}`,background:productFillColor(c,t),color:textInk(coefficientColor(c,t))}}>T{t}</button>)}<button type="button" onClick={()=>onSelect(null)}>{en?'Clear selection':'選択を解除'}</button></div>
+  <div className="compact-products">{source.products.map((_,t)=><button type="button" key={t} data-molecule-product={t} aria-pressed={selected===t} onClick={()=>onSelect(selected===t?null:t)} style={productStyle(t)}>T{t}</button>)}<button type="button" onClick={()=>onSelect(null)}>{en?'Clear selection':'選択を解除'}</button></div>
   {product&&selected!==null&&<div className="molecule-selected-product" data-molecule-selected-product={selected} aria-live="polite">
    <p><strong>T{selected}</strong> · {en?'Reconstruction coefficient':'復元係数'} {product.numerator} / {source.denominator} · {en?'Contributes to components':'寄与する成分'}: <span data-selected-product-components>{names(sharing.terms[selected])}</span></p>
    {(['A','B'] as const).map(side=>{const plane=product[side==='A'?'a':'b'],coefficients=source.planes[side][plane];return <p key={side} data-molecule-selected-plane={`${side}:${plane}`}><strong>{side} {en?'plane':'面'} {plane}</strong> · {en?'Limb coefficients':'リムの係数'} ({coefficients.join(', ')}) · {en?'Limbs used':'使うリム'} {coefficients.flatMap((v,i)=>v?[`${side==='A'?'a':'b'}${i}`]:[]).join(', ')} · {en?'Components using this plane':'この面を使う成分'}: {names(sharing.planes[side][plane])}</p>;})}

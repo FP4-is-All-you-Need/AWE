@@ -1,4 +1,5 @@
 import {DIRECT_COLORS,directPalette} from './productPalette.ts';
+import {factors} from './visual.ts';
 // Stable across catalogues, filters, sorting and FP4/FP6. Never cycle nine colours.
 // Separate the six most-used primes by hue; orange is an existing AWE block colour.
 const firstSix=[DIRECT_COLORS[0],DIRECT_COLORS[1],DIRECT_COLORS[8],DIRECT_COLORS[3],'#E8710A',DIRECT_COLORS[6]];
@@ -15,4 +16,8 @@ export const PRIME_COLORS=new Map<number,string>();
 for(let p=2;p<=65536;p++)if(!composite[p]){
  PRIME_COLORS.set(p,swatches[PRIME_COLORS.size]);
  for(let n=p*p;n<=65536;n+=p)composite[n]=1;
+}
+/** The colour of a prime power is the colour of its prime. */
+export function primePowerColor(primePower:number):string{
+ return PRIME_COLORS.get(factors(primePower)[0]?.prime??primePower)??'#6E6E6E';
 }

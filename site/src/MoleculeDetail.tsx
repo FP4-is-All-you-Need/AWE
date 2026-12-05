@@ -3,15 +3,21 @@ import {reconstructionText} from './fp6Periodic.ts';
 import {useEffect,useMemo,useState} from 'react';
 import {read} from './catalog.ts';
 import {factorText} from './modularForms.ts';
-import {DIRECT_COLORS} from './productPalette.ts';
-import {componentComparison,type Coefficients,type PolarRow} from './polarModel.ts';
+import {textInk,whiteFill} from './compact.ts';
+import {primePowerColor} from './primeColors.ts';
+import {componentComparison,costOrder,type Coefficients,type PolarRow} from './polarModel.ts';
 import {moleculeSharing,type MoleculeSource} from './moleculeModel.ts';
+import {accumulable} from './accumulation.ts';
+import {solidView} from './compositeSolid.ts';
+import {CompositeSolid} from './CompositeSolid.tsx';
 import {withoutUnusedLimbs} from './unusedLimbs.ts';
 import './molecule-detail.css';
 
 const cache=new Map<string,Promise<{solutions:MoleculeSource[]}>>();
 const sourceFile=(path:string)=>{let p=cache.get(path);if(!p){p=read<{solutions:MoleculeSource[]}>(path).catch(e=>{cache.delete(path);throw e;});cache.set(path,p);}return p;};
 const n=(v:number|null|undefined)=>v==null?'—':v.toLocaleString(undefined,{maximumFractionDigits:3});
+/** How many constructions of each component the solid view considers, cheapest first. */
+const MAX_CANDIDATES=12;
 export function MoleculeDetail({m,groups,s,en}:{m:number;groups:Map<number,PolarRow[]>;s:Coefficients;en:boolean}){
  const comparison=useMemo(()=>componentComparison(m,groups,s),[m,groups,s]),row=comparison.best;
  const [source,setSource]=useState<MoleculeSource>(),[error,setError]=useState(''),[selected,setSelected]=useState<number|null>(null);
@@ -22,18 +28,31 @@ export function MoleculeDetail({m,groups,s,en}:{m:number;groups:Map<number,Polar
   if(alive)setSource(found);
  }).catch(e=>{if(alive)setError(String(e));});return()=>{alive=false;};},[row,en]);
  const sharing=useMemo(()=>source?moleculeSharing(source,comparison.components):undefined,[source,comparison.components.join(',')]);
+ // The solid view is drawn when the combined construction needs fewer products than its components together. It uses,
+ // per component, the constructions with the fewest products, cheapest first. If one fails to load, the view is not shown.
+ const saves=(comparison.saving??0)>0;
+ const [candidates,setCandidates]=useState<MoleculeSource[][]>();
+ useEffect(()=>{let alive=true;setCandidates(undefined);
+  if(!saves)return;
+  const rows=comparison.components.map((q,i)=>[...(groups.get(q)??[])].filter(r=>r.R===comparison.parts[i]?.R&&accumulable(r.maxK)).sort(costOrder(s)).slice(0,MAX_CANDIDATES));
+  if(rows.some(r=>!r.length))return;
+  Promise.all(rows.map(list=>Promise.all(list.map(r=>sourceFile(r.source).then(d=>{const raw=d.solutions.find(v=>v.id===r.id);return raw?withoutUnusedLimbs(raw):undefined;})))))
+   .then(found=>{if(alive)setCandidates(found.map(list=>list.filter((v):v is MoleculeSource=>Boolean(v))));}).catch(()=>{});
+  return()=>{alive=false;};},[comparison,groups,s,saves]);
+ const solid=useMemo(()=>saves&&source&&candidates?solidView(source,comparison.components,candidates):null,[saves,source,candidates,comparison.components.join(',')]);
  const parts=comparison.parts,allParts=parts.every(Boolean),sumA=allParts?parts.reduce((v,r)=>v+r!.FA,0):null,sumB=allParts?parts.reduce((v,r)=>v+r!.FB,0):null;
  const sumLA=allParts?parts.reduce((v,r)=>v+r!.weights.A.length,0):null,sumLB=allParts?parts.reduce((v,r)=>v+r!.weights.B.length,0):null;
- const color=(i:number)=>DIRECT_COLORS[i%DIRECT_COLORS.length];
+ const color=(i:number)=>primePowerColor(comparison.components[i]);
  const lines=Math.max(3,(source?.weights.A.length??0)+(source?.weights.B.length??0),(source?.planes.A.length??0)+(source?.planes.B.length??0),row?.R??0,parts.length),height=60+lines*48;
  const y=(i:number,total:number)=>40+(i+.5)*(height-60)/Math.max(1,total),curve=(x1:number,y1:number,x2:number,y2:number)=>`M${x1},${y1}C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}`;
  const product=selected===null?undefined:source?.products[selected];
  return <details open className="molecule-detail" data-molecule-detail={m} data-section={`molecule-detail.${m}`}>
   <summary>{en?'Combined construction and component comparison':'まとめた構成と成分の比較'}: {m} = {factorText(m)}</summary>
   {row?.recon&&<p data-molecule-reconstruction>{en?'Denominator':'分母'}: {row.denominator} · {en?'Reconstruction':'復元'}: {reconstructionText(row.recon,en)}</p>}
-  <div className="molecule-atoms">{comparison.components.map((q,i)=><div key={q} className="molecule-atom" style={{borderColor:color(i)}}><span className="molecule-atom-circle" style={{borderColor:color(i)}}>{factorText(q)}</span><strong>{q}</strong><span>{parts[i]?`${parts[i]!.R} ${en?'products':'積'}`:'—'}</span><small>{parts[i]?`${en?'Planes':'面'} A / B: ${parts[i]!.FA} / ${parts[i]!.FB}`:''}</small></div>)}</div>
-  <div className="molecule-reduction" data-product-reduction={comparison.saving??'unknown'}><span>{en?'Separate components':'成分ごと'} <b>{parts.map(r=>r?.R??'?').join(' + ')} = {comparison.sum??'?'}</b> {en?'products':'積'}</span><span>→</span><span>{en?'Combined':'まとめて'} <b>{row?.R??'?'}</b> {en?'products':'積'}</span><strong>{comparison.saving===null?'—':comparison.saving>0?en?`${comparison.saving} fewer products`:`${comparison.saving} 積減る`:comparison.saving===0?en?'Same product count':'積は同じ':en?`${-comparison.saving} more products`:`${-comparison.saving} 積増える`}</strong></div>
-  <div className="polar-table-scroll"><table><thead><tr><th></th><th>{en?'Separate components':'成分ごと'}</th><th>{en?'Combined':'まとめて'}</th></tr></thead><tbody><tr><th>{en?'Planes A / B':'面 A / B'}</th><td>{n(sumA)} / {n(sumB)}</td><td>{row?.FA??'—'} / {row?.FB??'—'}</td></tr><tr><th>{en?'Limbs A / B':'リム A / B'}</th><td>{n(sumLA)} / {n(sumLB)}</td><td>{row?.weights.A.length??'—'} / {row?.weights.B.length??'—'}</td></tr><tr><th>{en?'Minimum cost / bit':'最少の費用 / bit'}</th><td>{n(comparison.sumCost===null?null:comparison.sumCost/Math.log2(m))}</td><td>{n(comparison.cost===null?null:comparison.cost/Math.log2(m))}</td></tr></tbody></table></div>
+  <div className="molecule-atoms">{comparison.components.map((q,i)=><span key={q} className="molecule-atom" data-component={q} style={{background:whiteFill(color(i),.30),color:textInk(color(i))}}><strong>mod {q}{factorText(q)===String(q)?'':` = ${factorText(q)}`}</strong> {parts[i]?`${parts[i]!.R} ${en?(parts[i]!.R===1?'product':'products'):'積'} · ${en?'planes':'面'} A = ${parts[i]!.FA}, B = ${parts[i]!.FB}`:'—'}</span>)}</div>
+  {!solid&&<div className="molecule-reduction" data-product-reduction={comparison.saving??'unknown'}><span>{en?'Separate components':'成分ごと'} <b>{parts.map(r=>r?.R??'?').join(' + ')} = {comparison.sum??'?'}</b> {en?'products':'積'}</span><span>→</span><span>{en?'Combined':'まとめて'} <b>{row?.R??'?'}</b> {en?'products':'積'}</span><strong>{comparison.saving===null?'—':comparison.saving>0?en?`${comparison.saving} fewer products`:`${comparison.saving} 積減る`:comparison.saving===0?en?'Same product count':'積は同じ':en?`${-comparison.saving} more products`:`${-comparison.saving} 積増える`}</strong></div>}
+  {solid&&<CompositeSolid view={solid} components={comparison.components} en={en}/>}
+  <div className="polar-table-scroll"><table><thead><tr><th></th><th>{en?'Separate components':'成分ごと'}</th><th>{en?'Combined':'まとめて'}</th></tr></thead><tbody><tr><th>{en?'Planes':'面'}</th><td>A = {n(sumA)}, B = {n(sumB)}</td><td>A = {row?.FA??'—'}, B = {row?.FB??'—'}</td></tr><tr><th>{en?'Limbs':'リム'}</th><td>A = {n(sumLA)}, B = {n(sumLB)}</td><td>A = {row?.weights.A.length??'—'}, B = {row?.weights.B.length??'—'}</td></tr><tr><th>{en?'Minimum cost / bit':'最少の費用 / bit'}</th><td>{n(comparison.sumCost===null?null:comparison.sumCost/Math.log2(m))}</td><td>{n(comparison.cost===null?null:comparison.cost/Math.log2(m))}</td></tr></tbody></table></div>
   <p>{en?'Product, plane and limb counts above use the minimum-product constructions. Costs are minimized separately. They need not describe the same constructions.':'上の積・面・リムの数は、積が最少の構成で数えます。費用は別に最少を選ぶため、同じ構成とは限りません。'}</p>
   {error?<p role="alert">{error}</p>:!source||!sharing?<p>{en?'Loading the source construction…':'元の構成を読み込み中…'}</p>:<>
    <p data-shared-counts data-shared-products={sharing.sharedProducts} data-shared-planes={sharing.sharedPlanes} data-shared-limbs={sharing.sharedLimbs}>{en?'Contributing to two or more components':'2 つ以上の成分に寄与'}: {sharing.sharedProducts} {en?'products':'積'} · {sharing.sharedPlanes} {en?'planes':'面'} · {sharing.sharedLimbs} {en?'limbs':'リム'}{sharing.status.some(v=>v!=='checked')&&(en?' (only checked components counted)':'（確認できた成分だけ）')}</p>

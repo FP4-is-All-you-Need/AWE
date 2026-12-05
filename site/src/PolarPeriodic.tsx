@@ -2,7 +2,7 @@ import {MoleculeDetail} from './MoleculeDetail.tsx';
 import {reconstructionText} from './fp6Periodic.ts';
 import {useEffect,useMemo,useState} from 'react';
 import {ModulusRibbon,type StarSize} from './ModulusRibbon.tsx';
-import {bounded,useParameter} from './parameters.ts';
+import {bounded,openedWithoutQuery,useParameter} from './parameters.ts';
 import {read} from './catalog.ts';
 import {useLanguage} from './i18n.tsx';
 import {usePeriodicFormat} from './PeriodicFormat.tsx';
@@ -17,6 +17,8 @@ import {withoutUnusedLimbs} from './unusedLimbs.ts';
 import {factors} from './visual.ts';
 import {accumulator,cheapest,COEFFICIENTS,componentComparison,cost,costOrder,DEFAULT_COEFFICIENTS,dominance,formKind,groupRows,kind,pick,productPlaneOptions,type Coefficients,type PolarCatalog,type PolarRow} from './polarModel.ts';
 import './polar-periodic.css';
+// The page opens on this composite modulus, whose combined construction saves two products.
+const DEFAULT_MOLECULE=7429;
 const fmt=(n:number|null|undefined,d=3)=>n==null||!Number.isFinite(n)?'—':n.toLocaleString(undefined,{maximumFractionDigits:d});
 const SUP:Record<string,string>={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 /** Short: "w³,w⁴≡0 · 面の法 7·49" for the ribbon and the candidate list; long: one sentence for the selected construction. */
@@ -34,7 +36,7 @@ function CoefficientControls({s,onChange,en}:{s:Coefficients;onChange:(s:Coeffic
 function MoleculeTable({rows,s,setS,en,onOpen}:{rows:PolarRow[];s:Coefficients;setS:(s:Coefficients)=>void;en:boolean;onOpen:()=>void}){
  const [open,setOpen]=useState(false),[holes,setHoles]=useState(false),[less,setLess]=useState(false),[page,setPage]=useState(0),[filter,setFilter]=useState('');
  const [pageSize,setPageSize]=useParameter('molecule_page_size',15,v=>Math.floor(bounded(v,1,100,15)));
- const [selected,setSelected]=useParameter('molecule_modulus',0,v=>Math.floor(bounded(v,0,65536,0)));
+ const [selected,setSelected]=useParameter('molecule_modulus',openedWithoutQuery()?DEFAULT_MOLECULE:0,v=>Math.floor(bounded(v,0,65536,0)));
  const select=(m:number)=>{setSelected(m);requestAnimationFrame(()=>{const d=document.querySelector<HTMLDetailsElement>(`[data-molecule-detail="${m}"]`);if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});};
  const groups=useMemo(()=>groupRows(rows.filter(r=>r.inCatalog&&(holes||(!r.hA&&!r.hB)))),[rows,holes]);
  const list=useMemo(()=>open?[...groups.keys()].filter(m=>kind(m)==='composite'&&(!filter||String(m).includes(filter)||factors(m).some(f=>String(f.prime)===filter))).map(m=>({m,...componentComparison(m,groups,s)})).filter(r=>!less||(r.saving??0)>0).sort((a,b)=>(b.saving??-Infinity)-(a.saving??-Infinity)||a.m-b.m):[],[groups,open,s,less,filter]);
@@ -96,7 +98,7 @@ function PolarView({rows,s,setS,en,onOpen}:{rows:PolarRow[];s:Coefficients;setS:
 export function PeriodicViews(){
  const en=useLanguage()==='en',{tab,valueSet}=usePeriodicFormat(),[needed,setNeeded]=useState(false),[data,setData]=useState<PolarCatalog>(),[error,setError]=useState(''),[s,setS]=useState({...DEFAULT_COEFFICIENTS});
  useEffect(()=>{if(needed&&!data)read<PolarCatalog>('visualization/polar-catalog.json').then(setData).catch(e=>setError(String(e)));},[needed,data]);
- useEffect(()=>{const name=new URLSearchParams(location.search).get('section');if(name!=='polar-periodic'&&name!=='composite-table'&&name!=='modulus-cost')return;const node=document.querySelector<HTMLDetailsElement>('[data-section="'+name+'"]');if(!node)return;node.open=true;setNeeded(true);const timer=setTimeout(()=>node.scrollIntoView({block:'start'}),250);return()=>clearTimeout(timer);},[data]);
+ useEffect(()=>{const asked=new URLSearchParams(location.search).get('section'),name=asked??(openedWithoutQuery()?'composite-table':null);if(name!=='polar-periodic'&&name!=='composite-table'&&name!=='modulus-cost')return;const node=document.querySelector<HTMLDetailsElement>('[data-section="'+name+'"]');if(!node)return;node.open=true;setNeeded(true);if(!asked)return;const timer=setTimeout(()=>node.scrollIntoView({block:'start'}),250);return()=>clearTimeout(timer);},[data]);
  const inclusion=useInclusion(),rows=useMemo(()=>{if(!data||!inclusion)return [];const shown=heldOn(valueSet,inclusion);return data.rows.filter(r=>r.m>=2&&r.m<=65536&&shown.includes(r.vs));},[data,inclusion,valueSet]);
  return <div data-no-i18n className="periodic-views"><div className="paper-controls"><strong>{tab.toUpperCase()} · {valueSet}</strong><span>{en?'The following views use the format at the top.':'以下の表は最上部の形式に切り替わります。'}</span></div>{error&&<p role="alert">{error}</p>}<ModulusCostTable rows={rows} s={s} en={en} onOpen={()=>setNeeded(true)}><CoefficientControls s={s} onChange={setS} en={en}/></ModulusCostTable><MoleculeTable rows={rows} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/><PolarView rows={rows} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/></div>;
 }
