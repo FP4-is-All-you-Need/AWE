@@ -5,7 +5,7 @@ import {read} from './catalog.ts';
 import {factorText} from './modularForms.ts';
 import {textInk,whiteFill} from './compact.ts';
 import {primePowerColor} from './primeColors.ts';
-import {componentComparison,costOrder,type Coefficients,type PolarRow} from './polarModel.ts';
+import {componentComparison,costOrder,shapeText,type Coefficients,type PolarRow} from './polarModel.ts';
 import {moleculeSharing,type MoleculeSource} from './moleculeModel.ts';
 import {accumulable} from './accumulation.ts';
 import {solidView} from './compositeSolid.ts';
@@ -48,9 +48,12 @@ export function MoleculeDetail({m,groups,s,en}:{m:number;groups:Map<number,Polar
  const product=selected===null?undefined:source?.products[selected];
  return <details open className="molecule-detail" data-molecule-detail={m} data-section={`molecule-detail.${m}`}>
   <summary>{en?'Combined construction and component comparison':'まとめた構成と成分の比較'}: {m} = {factorText(m)}</summary>
+  {comparison.shape&&<p className="composite-shape" data-composite-shape={comparison.shape}>{shapeText(comparison.shape,en)}{comparison.shape==='range'
+   ?(en?`: the combined count is not above the fewest products of one of its factors alone, the factor with the most products.`:`：まとめた積の数が、因子の 1 つ(積の一番多い因子)だけの最少を超えません。`)
+   :(en?`: the combined count is above that of every factor alone and below the cheapest coprime split.`:`：まとめた積の数が、どの因子だけの最少より多く、一番安い互いに素な分け方より少ない形です。`)}</p>}
   {row?.recon&&<p data-molecule-reconstruction>{en?'Denominator':'分母'}: {row.denominator} · {en?'Reconstruction':'復元'}: {reconstructionText(row.recon,en)}</p>}
   <div className="molecule-atoms">{comparison.components.map((q,i)=><span key={q} className="molecule-atom" data-component={q} style={{background:whiteFill(color(i),.30),color:textInk(color(i))}}><strong>mod {q}{factorText(q)===String(q)?'':` = ${factorText(q)}`}</strong> {parts[i]?`${parts[i]!.R} ${en?(parts[i]!.R===1?'product':'products'):'積'} · ${en?'planes':'面'} A = ${parts[i]!.FA}, B = ${parts[i]!.FB}`:'—'}</span>)}</div>
-  {!solid&&<div className="molecule-reduction" data-product-reduction={comparison.saving??'unknown'}><span>{en?'Separate components':'成分ごと'} <b>{parts.map(r=>r?.R??'?').join(' + ')} = {comparison.sum??'?'}</b> {en?'products':'積'}</span><span>→</span><span>{en?'Combined':'まとめて'} <b>{row?.R??'?'}</b> {en?'products':'積'}</span><strong>{comparison.saving===null?'—':comparison.saving>0?en?`${comparison.saving} fewer products`:`${comparison.saving} 積減る`:comparison.saving===0?en?'Same product count':'積は同じ':en?`${-comparison.saving} more products`:`${-comparison.saving} 積増える`}</strong></div>}
+  {!solid&&<div className="molecule-reduction" data-product-reduction={comparison.saving??'unknown'}><span>{en?'Separate components':'成分ごと'} <b>{parts.map(r=>r?.R??'?').join(' + ')} = {comparison.sum??'?'}</b> {en?'products':'積'}</span>{comparison.split&&comparison.split.total!==comparison.sum&&<span data-cheapest-split={comparison.split.total}>{en?'Cheapest coprime split':'一番安い互いに素な分け方'} <b>{comparison.split.parts.map(p=>`mod ${p.m}: ${p.R}`).join(' + ')} = {comparison.split.total}</b> {en?'products':'積'}</span>}<span>→</span><span>{en?'Combined':'まとめて'} <b>{row?.R??'?'}</b> {en?'products':'積'}</span><strong>{comparison.saving===null?'—':comparison.saving>0?en?`${comparison.saving} fewer products`:`${comparison.saving} 積減る`:comparison.saving===0?en?'Same product count':'積は同じ':en?`${-comparison.saving} more products`:`${-comparison.saving} 積増える`}</strong></div>}
   {solid&&<CompositeSolid view={solid} components={comparison.components} en={en}/>}
   <div className="polar-table-scroll"><table><thead><tr><th></th><th>{en?'Separate components':'成分ごと'}</th><th>{en?'Combined':'まとめて'}</th></tr></thead><tbody><tr><th>{en?'Planes':'面'}</th><td>A = {n(sumA)}, B = {n(sumB)}</td><td>A = {row?.FA??'—'}, B = {row?.FB??'—'}</td></tr><tr><th>{en?'Limbs':'リム'}</th><td>A = {n(sumLA)}, B = {n(sumLB)}</td><td>A = {row?.weights.A.length??'—'}, B = {row?.weights.B.length??'—'}</td></tr><tr><th>{en?'Minimum cost / bit':'最少の費用 / bit'}</th><td>{n(comparison.sumCost===null?null:comparison.sumCost/Math.log2(m))}</td><td>{n(comparison.cost===null?null:comparison.cost/Math.log2(m))}</td></tr></tbody></table></div>
   <p>{en?'Product, plane and limb counts above use the minimum-product constructions. Costs are minimized separately. They need not describe the same constructions.':'上の積・面・リムの数は、積が最少の構成で数えます。費用は別に最少を選ぶため、同じ構成とは限りません。'}</p>

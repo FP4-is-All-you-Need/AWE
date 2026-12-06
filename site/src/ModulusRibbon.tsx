@@ -6,7 +6,7 @@ import type {ConstructionTier} from './constructionTier.ts';
 import {useId,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import {bounded,useParameter} from './parameters.ts';
 import {useMeasuredWidth} from './useMeasuredWidth.ts';
-import {kind,type PolarRow} from './polarModel.ts';
+import {kind,shapeText,type CompositeShape,type PolarRow} from './polarModel.ts';
 import {ribbonBackground,ribbonCell,ribbonExtent,integerModuli,turnInterval,RIBBON_DEFAULTS,type RibbonLayout} from './ribbonGeometry.ts';
 import './star-map.css';
 
@@ -21,7 +21,7 @@ type Cell=ReturnType<typeof ribbonCell>;
 const edgePoints=(cell:Cell,s:number)=>Array.from({length:17},(_,i)=>cell.pointAt(i/16,s));
 const polyline=(points:{x:number;y:number}[])=>points.map((q,i)=>`${i?'L':'M'}${q.x},${q.y}`).join('');
 const stripPath=(cell:Cell,a:number,b:number)=>polyline([...edgePoints(cell,b),...edgePoints(cell,a).reverse()])+'Z';
-export function ModulusRibbon({chosen,costs,savings,selected,onSelect,tip,en,sizeMetric,setSizeMetric,options,onSelectForm,detail}:{chosen:Map<number,PolarRow|undefined>;costs:Map<string,number|null>;savings:Map<number,number|null>;selected:number;onSelect:(m:number)=>void;tip:(m:number)=>string;en:boolean;sizeMetric:StarSize;setSizeMetric:(v:StarSize)=>void;options?:Map<number,RibbonOption[]>;onSelectForm?:(m:number,id:string)=>void;detail?:ReactNode}){
+export function ModulusRibbon({chosen,costs,savings,shapes,selected,onSelect,tip,en,sizeMetric,setSizeMetric,options,onSelectForm,detail}:{chosen:Map<number,PolarRow|undefined>;costs:Map<string,number|null>;savings:Map<number,number|null>;shapes?:Map<number,CompositeShape|null>;selected:number;onSelect:(m:number)=>void;tip:(m:number)=>string;en:boolean;sizeMetric:StarSize;setSizeMetric:(v:StarSize)=>void;options?:Map<number,RibbonOption[]>;onSelectForm?:(m:number,id:string)=>void;detail?:ReactNode}){
  const [factorMode,setFactorMode]=useParameter<FactorMode>('polar_factors','exponent',s=>s==='none'||s==='dots'||s==='bands'||s==='repeat'?s:'exponent');
  // prime: only prime moduli take a colour, the same one as their factor badge in the tables.
  const [colorMode,setColorMode]=useParameter<'prime'|'products'|'tier'>('polar_color','prime',s=>s==='products'||s==='tier'?s:'prime');
@@ -41,7 +41,7 @@ export function ModulusRibbon({chosen,costs,savings,selected,onSelect,tip,en,siz
  const [start,setStart]=useParameter('polar_start',2,s=>integer(s,2,65536,2));
  const [count,setCount]=useParameter('polar_count',169,s=>integer(s,1,65535,169));
  const [tier,setTier]=useParameter<'color'|'width'>('polar_tier','color',s=>s==='width'?'width':'color');
- const [composites,setComposites]=useParameter<'all'|'saving'>('polar_composites','all',s=>s==='saving'?'saving':'all');
+ const [composites,setComposites]=useParameter<'all'|'saving'|CompositeShape>('polar_composites','all',s=>s==='saving'||s==='shared'||s==='range'?s:'all');
  const [hover,setHover]=useState<number|null>(null),[zoom,setZoom]=useState(1),[moves,setMoves]=useState(0);
  // Frame height in px; 0 keeps the default height.
  const [frameHeight,setFrameHeight]=useParameter('polar_frame_height',0,s=>integer(s,0,4000,0));
@@ -51,7 +51,7 @@ export function ModulusRibbon({chosen,costs,savings,selected,onSelect,tip,en,siz
 
  const metric=(r:PolarRow):number|null=>sizeMetric==='constant'?1:sizeMetric==='products'?r.R:sizeMetric==='products_per_bit'?r.R/Math.log2(r.m):costs.get(r.id)==null?null:costs.get(r.id)!/Math.log2(r.m);
  const all=useMemo(()=>[...chosen].filter((v):v is [number,PolarRow]=>!!v[1]&&v[0]>=start).map(([m,r])=>({m,r,value:metric(r),kind:kind(m)})),[chosen,costs,start,sizeMetric]);
- const eligible=all.filter(v=>composites==='all'||v.kind!=='composite'||(savings.get(v.m)??0)>0);
+ const eligible=all.filter(v=>composites==='all'||v.kind!=='composite'||(composites==='saving'?(savings.get(v.m)??0)>0:shapes?.get(v.m)===composites));
  const moduli=integerModuli(start,count),byModulus=new Map(eligible.map(v=>[v.m,v]));
  const layoutModuli=moduli;
  const cells=moduli.map((m,index)=>({m,index,r:byModulus.get(m)?.r,value:byModulus.get(m)?.value??null,kind:kind(m)}));
@@ -106,7 +106,7 @@ export function ModulusRibbon({chosen,costs,savings,selected,onSelect,tip,en,siz
    {mark==='top'&&<label>{en?'Top share %':'上位の割合 %'}<input aria-label="polar top share" type="number" min="1" max="100" step="1" value={topShare} onChange={e=>{const n=Number(e.target.value);if(Number.isInteger(n)&&n>=1&&n<=100)setTopShare(n);}}/></label>}
    <label className="star-size-label">{en?'Width measure':'太さに反映する指標'}<select aria-label="polar size metric" value={sizeMetric} onChange={e=>setSizeMetric(e.target.value as StarSize)}><option value="cost">{en?'Cost / bit':'費用 / bit'}</option><option value="products">{en?'Products':'積の本数'}</option><option value="products_per_bit">{en?'Products / bit':'積 / bit'}</option><option value="constant">{en?'Uniform':'一定'}</option></select></label>
    <label className="star-size-label">{en?'Band width':'帯の太さ'}<select aria-label="polar tier" value={tier} onChange={e=>setTier(e.target.value as 'color'|'width')}><option value="color">{en?'Uniform':'一定'}</option><option value="width">{en?'By measure':'指標に合わせる'}</option></select></label>
-   <label className="star-size-label">{en?'Composites':'合成数'}<select aria-label="polar composites" value={composites} onChange={e=>setComposites(e.target.value as 'all'|'saving')}><option value="all">{en?'All; emphasize fewer products':'全て・積が減る法を強調'}</option><option value="saving">{en?'Fewer than component sum':'成分の和より積が少ない法'}</option></select></label>
+   <label className="star-size-label">{en?'Composites':'合成数'}<select aria-label="polar composites" value={composites} onChange={e=>setComposites(e.target.value as 'all'|'saving'|CompositeShape)}><option value="all">{en?'All; emphasize fewer products':'全て・積が減る法を強調'}</option><option value="saving">{en?'Fewer than the cheapest coprime split':'一番安い互いに素な分け方より積が少ない法'}</option><option value="shared">{shapeText('shared',en)}</option><option value="range">{shapeText('range',en)}</option></select></label>
   </div>
   <p className="star-description">{en?`${cells.length} integer positions from ${start}; ${recorded.length} with a construction under the selected filters.`:`法 ${start} から整数順に ${cells.length} 個の位置を表示します。選択した条件で構成がある法は ${recorded.length} 個です。`}</p>
   <div className="star-surface ribbon-surface" ref={surface.ref}>

@@ -77,6 +77,34 @@ export function groupRows(rows:PolarRow[]){const groups=new Map<number,PolarRow[
 export function pick(rows:PolarRow[],s:Coefficients,mode:'products'|'cost'){
  return [...rows].filter(r=>accumulable(r.maxK)&&(mode==='products'||cost(r,s)!==null)).sort((a,b)=>mode==='products'?a.R-b.R||(cost(a,s)??Infinity)-(cost(b,s)??Infinity)||a.id.localeCompare(b.id):(cost(a,s)??Infinity)-(cost(b,s)??Infinity)||a.R-b.R||a.id.localeCompare(b.id))[0];
 }
+/** The cheapest split of m into two or more pairwise coprime parts (a part may itself be composite), each part at its fewest
+ products; null when some part of every split has no construction. Splitting into the prime powers is one of the splits. */
+export function cheapestSplit(m:number,groups:Map<number,PolarRow[]>,s:Coefficients):{parts:PolarRow[];total:number}|null{
+ const powers=factors(m).map(f=>f.prime**f.exponent);
+ if(powers.length<2)return null;
+ const fewest=new Map<number,PolarRow|undefined>();
+ const at=(d:number)=>{if(!fewest.has(d))fewest.set(d,pick(groups.get(d)??[],s,'products'));return fewest.get(d);};
+ let best:{parts:PolarRow[];total:number}|null=null;
+ // set partitions of the prime powers: each block is one modulus; the block of the first power grows with any subset of the rest
+ const walk=(left:number[],parts:PolarRow[],total:number)=>{
+  if(!left.length){if(parts.length>1&&(!best||total<best.total))best={parts,total};return;}
+  const [first,...rest]=left;
+  for(let mask=0;mask<1<<rest.length;mask++){
+   let d=first;const remain:number[]=[];
+   rest.forEach((q,k)=>{if(mask>>k&1)d*=q;else remain.push(q);});
+   if(d===m)continue;
+   const r=at(d);if(r)walk(remain,[...parts,r],total+r.R);
+  }
+ };
+ walk(powers,[],0);
+ return best;
+}
+/** How a composite needs fewer products than its cheapest coprime split. */
+export type CompositeShape='range'|'shared';
+/** The words for a shape, in the composite table, the ribbon filter and the detail. */
+export function shapeText(shape:CompositeShape,en:boolean){
+ return shape==='range'?(en?'fits in the spare range of one factor':'範囲の余りに乗る形'):(en?'shares products between factors':'積を共有する形');
+}
 export function componentComparison(m:number,groups:Map<number,PolarRow[]>,s:Coefficients){
  const components=factors(m).map(f=>f.prime**f.exponent),whole=groups.get(m)??[];
  const componentRows=components.map(n=>groups.get(n)??[]);
@@ -84,5 +112,12 @@ export function componentComparison(m:number,groups:Map<number,PolarRow[]>,s:Coe
  const sum=parts.every(Boolean)?parts.reduce((n,r)=>n+r!.R,0):null;
  const combined=pick(whole,s,'cost'),cheapParts=componentRows.map(r=>pick(r,s,'cost'));
  const sumCost=cheapParts.every(Boolean)?cheapParts.reduce((n,r)=>n+cost(r!,s)!,0):null;
- return {components,best,parts,sum,saving:best&&sum!==null?sum-best.R:null,combined,cost:combined?cost(combined,s):null,sumCost};
+ const split=cheapestSplit(m,groups,s);
+ // fewer only against the cheapest coprime split, so a composite that one coprime split matches is not marked
+ const saving=best&&split?split.total-best.R:null;
+ // 'range': the combined count is not above the fewest products of one factor alone (the factor with the most products);
+ // 'shared': above every factor alone and below the cheapest coprime split
+ const largest=Math.max(0,...(sum!==null?parts:split?.parts??[]).map(r=>r?.R??0));
+ const shape:CompositeShape|null=best&&saving!==null&&saving>0?(best.R<=largest?'range':'shared'):null;
+ return {components,best,parts,sum,split,saving,shape,combined,cost:combined?cost(combined,s):null,sumCost};
 }

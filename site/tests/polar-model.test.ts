@@ -22,6 +22,21 @@ test('a missing CRT component cannot create a saving, and known component minima
  const known=componentComparison(6,groupRows([a,p,q]),DEFAULT_COEFFICIENTS);
  assert.deepEqual(known.components,[2,3]);assert.equal(known.sum,4);assert.equal(known.saving,1);
 });
+test('a composite saves products only against its cheapest coprime split, a composite part counting as one modulus',()=>{
+ const two={...sample('two',2),R:1},three={...sample('three',3),R:1},five={...sample('five',5),R:1},six={...sample('six',6),R:1};
+ const tie={...sample('tie',30),R:2},fewer={...sample('fewer',30),R:1};
+ const same=componentComparison(30,groupRows([tie,two,three,five,six]),DEFAULT_COEFFICIENTS);
+ assert.equal(same.sum,3);assert.equal(same.split?.total,2);assert.deepEqual(same.split?.parts.map(r=>r.m).sort((x,y)=>x-y),[5,6]);assert.equal(same.saving,0);
+ const less=componentComparison(30,groupRows([fewer,two,three,five,six]),DEFAULT_COEFFICIENTS);
+ assert.equal(less.saving,1);assert.equal(less.shape,'range');assert.equal(same.shape,null);
+});
+test('a composite at the count of its largest factor fits in that range; one below the largest factor plus the others shares products',()=>{
+ const two={...sample('two',2),R:1},seventeen={...sample('seventeen',17),R:3},three={...sample('three',3),R:2},five={...sample('five',5),R:2};
+ const range=componentComparison(34,groupRows([{...sample('ride',34),R:3},two,seventeen]),DEFAULT_COEFFICIENTS);
+ assert.equal(range.saving,1);assert.equal(range.shape,'range');
+ const shared=componentComparison(15,groupRows([{...sample('share',15),R:3},three,five]),DEFAULT_COEFFICIENTS);
+ assert.equal(shared.saving,1);assert.equal(shared.shape,'shared');
+});
 test('two-sided shifts of an even modulus use an even block length',()=>{
  const r={...sample('r',20),hA:2,hB:2};
  assert.deepEqual(shift(r),{L:6,k:2});
