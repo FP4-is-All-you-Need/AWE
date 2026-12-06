@@ -15,10 +15,11 @@ import {useInclusion} from './valueSetInclusion.ts';
 import type {ModularSolution} from './modular.ts';
 import {withoutUnusedLimbs} from './unusedLimbs.ts';
 import {factors} from './visual.ts';
-import {accumulator,cheapest,COEFFICIENTS,componentComparison,cost,costOrder,DEFAULT_COEFFICIENTS,dominance,formKind,groupRows,kind,pick,productPlaneOptions,type Coefficients,type PolarCatalog,type PolarRow} from './polarModel.ts';
+import {accumulator,cheapest,COEFFICIENTS,componentComparison,cost,costOrder,DEFAULT_COEFFICIENTS,dominance,formKind,groupRows,kind,pick,productPlaneOptions,type Coefficients,type PolarCatalog,type PolarRow,type ValueSet} from './polarModel.ts';
 import './polar-periodic.css';
-// The page opens on this composite modulus, whose combined construction saves two products.
-const DEFAULT_MOLECULE=7429;
+// The composite modulus the table opens on, per value set: every component needs two or more products and the
+// combined construction needs fewer (7429 = 17·19·23: two fewer; 3127 = 53·59: 3 + 3 -> 5).
+const DEFAULT_MOLECULE:Partial<Record<ValueSet,number>>={'2xE2M1':7429,'8xE2M3':3127};
 const fmt=(n:number|null|undefined,d=3)=>n==null||!Number.isFinite(n)?'—':n.toLocaleString(undefined,{maximumFractionDigits:d});
 const SUP:Record<string,string>={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
 /** Short: "w³,w⁴≡0 · 面の法 7·49" for the ribbon and the candidate list; long: one sentence for the selected construction. */
@@ -33,10 +34,12 @@ function kindText(r:PolarRow,planeModuli:number[]|null|undefined,en:boolean,shor
 function CoefficientControls({s,onChange,en}:{s:Coefficients;onChange:(s:Coefficients)=>void;en:boolean}){
  return <details className="polar-coefficients"><summary>{en?'Cost coefficients':'費用の係数'}</summary><div className="polar-sliders">{COEFFICIENTS.map(([key,ja,eng,min,max,step])=><label key={key}>{en?eng:ja}<output>{fmt(s[key])}</output><input aria-label={en?eng:ja} type="range" min={min} max={max} step={step} value={s[key]} onChange={e=>onChange({...s,[key]:Number(e.target.value)})}/></label>)}</div><div className="paper-controls"><label>{en?'Accumulator':'累積器'} <select value={s.lim} onChange={e=>onChange({...s,lim:e.target.value as 'f'|'i'})}><option value="f">FP32</option><option value="i">INT32</option></select></label><label>K <select value={s.K} onChange={e=>onChange({...s,K:Number(e.target.value)})}>{[4096,8192,16384].map((k,i)=><option key={k} value={i}>{k}</option>)}</select></label><label>{en?'Input bits':'入力 bit'} <select value={s.b} onChange={e=>onChange({...s,b:Number(e.target.value)})}>{[8,12,16,53].map((b,i)=><option key={b} value={i}>{b}</option>)}</select></label><label>{en?'Correction':'補正'} <select value={s.pay} onChange={e=>onChange({...s,pay:e.target.value as Coefficients['pay']})}><option value="min">{en?'Lower modeled cost':'費用の小さい方'}</option><option value="kap">{en?'Hole correction':'穴の補正'}</option><option value="shift">{en?'Shift if available':'ずらしが使える時は使う'}</option></select></label><button type="button" onClick={()=>onChange({...DEFAULT_COEFFICIENTS})}>{en?'Reset coefficients':'係数を戻す'}</button></div><p>{en?'Illustrative cost model, not a runtime measurement. Encoding counts are estimates. FP6/FP4 is a provisional time ratio. The tables share these coefficients.':'費用の模型です。実行時間の測定ではありません。符号化は手数の見積もり、FP6 / FP4 は仮の時間比です。この係数は下の表で共有します。'}</p></details>;
 }
-function MoleculeTable({rows,s,setS,en,onOpen}:{rows:PolarRow[];s:Coefficients;setS:(s:Coefficients)=>void;en:boolean;onOpen:()=>void}){
+function MoleculeTable({rows,valueSet,s,setS,en,onOpen}:{rows:PolarRow[];valueSet:ValueSet;s:Coefficients;setS:(s:Coefficients)=>void;en:boolean;onOpen:()=>void}){
  const [open,setOpen]=useState(false),[holes,setHoles]=useState(false),[less,setLess]=useState(false),[page,setPage]=useState(0),[filter,setFilter]=useState('');
  const [pageSize,setPageSize]=useParameter('molecule_page_size',15,v=>Math.floor(bounded(v,1,100,15)));
- const [selected,setSelected]=useParameter('molecule_modulus',openedWithoutQuery()?DEFAULT_MOLECULE:0,v=>Math.floor(bounded(v,0,65536,0)));
+ const [chosen,setSelected]=useParameter('molecule_modulus',0,v=>Math.floor(bounded(v,0,65536,0)));
+ // Until a modulus is chosen, a page opened without parameters shows the default of the current value set.
+ const selected=chosen||(openedWithoutQuery()?DEFAULT_MOLECULE[valueSet]??0:0);
  const select=(m:number)=>{setSelected(m);requestAnimationFrame(()=>{const d=document.querySelector<HTMLDetailsElement>(`[data-molecule-detail="${m}"]`);if(d){d.open=true;d.scrollIntoView({block:'nearest'});}});};
  const groups=useMemo(()=>groupRows(rows.filter(r=>r.inCatalog&&(holes||(!r.hA&&!r.hB)))),[rows,holes]);
  const list=useMemo(()=>open?[...groups.keys()].filter(m=>kind(m)==='composite'&&(!filter||String(m).includes(filter)||factors(m).some(f=>String(f.prime)===filter))).map(m=>({m,...componentComparison(m,groups,s)})).filter(r=>!less||(r.saving??0)>0).sort((a,b)=>(b.saving??-Infinity)-(a.saving??-Infinity)||a.m-b.m):[],[groups,open,s,less,filter]);
@@ -100,5 +103,5 @@ export function PeriodicViews(){
  useEffect(()=>{if(needed&&!data)read<PolarCatalog>('visualization/polar-catalog.json').then(setData).catch(e=>setError(String(e)));},[needed,data]);
  useEffect(()=>{const asked=new URLSearchParams(location.search).get('section'),name=asked??(openedWithoutQuery()?'composite-table':null);if(name!=='polar-periodic'&&name!=='composite-table'&&name!=='modulus-cost')return;const node=document.querySelector<HTMLDetailsElement>('[data-section="'+name+'"]');if(!node)return;node.open=true;setNeeded(true);if(!asked)return;const timer=setTimeout(()=>node.scrollIntoView({block:'start'}),250);return()=>clearTimeout(timer);},[data]);
  const inclusion=useInclusion(),rows=useMemo(()=>{if(!data||!inclusion)return [];const shown=heldOn(valueSet,inclusion);return data.rows.filter(r=>r.m>=2&&r.m<=65536&&shown.includes(r.vs));},[data,inclusion,valueSet]);
- return <div data-no-i18n className="periodic-views"><div className="paper-controls"><strong>{tab.toUpperCase()} · {valueSet}</strong><span>{en?'The following views use the format at the top.':'以下の表は最上部の形式に切り替わります。'}</span></div>{error&&<p role="alert">{error}</p>}<ModulusCostTable rows={rows} s={s} en={en} onOpen={()=>setNeeded(true)}><CoefficientControls s={s} onChange={setS} en={en}/></ModulusCostTable><MoleculeTable rows={rows} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/><PolarView rows={rows} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/></div>;
+ return <div data-no-i18n className="periodic-views"><div className="paper-controls"><strong>{tab.toUpperCase()} · {valueSet}</strong><span>{en?'The following views use the format at the top.':'以下の表は最上部の形式に切り替わります。'}</span></div>{error&&<p role="alert">{error}</p>}<ModulusCostTable rows={rows} s={s} en={en} onOpen={()=>setNeeded(true)}><CoefficientControls s={s} onChange={setS} en={en}/></ModulusCostTable><MoleculeTable rows={rows} valueSet={valueSet} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/><PolarView rows={rows} s={s} setS={setS} en={en} onOpen={()=>setNeeded(true)}/></div>;
 }
