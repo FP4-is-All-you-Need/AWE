@@ -4,7 +4,7 @@ import {bySimplicity,permutations,planeText,solidView,subscript} from '../src/co
 import type {MoleculeSource} from '../src/moleculeModel.ts';
 
 const both=<T>(v:T)=>({A:v,B:v});
-// Modulus 7429 = 17 · 19 · 23 in 7 products (data/modular/forms-0003077-0010981.json).
+// Modulus 7429 = 17 · 19 · 23 in 7 products (a construction of the forms catalog, data/modular/forms-*.json).
 const combined:MoleculeSource={id:'m7429',modulus:7429,denominator:1,weights:both([1,4370,2737,646]),
  planes:both([[1,0,0,0],[0,1,0,0],[1,11,0,0],[0,0,1,0],[5,0,1,0],[0,0,0,1],[1,0,0,1]]),plane_moduli:both([7429,17,17,19,19,23,23]),
  products:[6209,874,1748,6647,3519,646,646].map((numerator,i)=>({a:i,b:i,numerator}))};

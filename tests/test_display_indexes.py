@@ -7,8 +7,12 @@ from tools.pages_artifact import ROOT
 from tools.unused_limbs import unused_limbs, without_unused_limbs
 
 
-def record(chunk, prefix):
-    return next(r for r in json.loads((ROOT/'data/modular'/chunk).read_text())['solutions'] if r['id'].startswith(prefix))
+def record(prefix):
+    """The record whose id starts with prefix, from whichever chunk of forms-index.json holds it (chunk names follow the
+    modulus ranges, so they change when constructions are added)."""
+    root = ROOT/'data/modular'
+    chunks = json.loads((root/'forms-index.json').read_text())['chunks']
+    return next(r for c in chunks for r in json.loads((root/c['path']).read_text())['solutions'] if r['id'].startswith(prefix))
 
 
 class DisplayIndexesTest(unittest.TestCase):
@@ -20,12 +24,12 @@ class DisplayIndexesTest(unittest.TestCase):
         self.assertEqual(r['weights'], {'A': [1, 0], 'B': [1, 0]})
 
     def test_limb_always_zero_goes_with_its_plane_and_product(self):
-        s = without_unused_limbs(record('forms-0000002-0000069.json', 'awem2_9fa03837'))
+        s = without_unused_limbs(record('awem2_9fa03837'))
         self.assertEqual((s['weights'], s['planes'], s['plane_moduli']), ({'A': [1], 'B': [1]}, {'A': [[1]], 'B': [[1]]}, {'A': [4], 'B': [4]}))
         self.assertEqual(s['products'], [{'a': 0, 'b': 0, 'numerator': 1}])
 
     def test_limb_used_in_planes_stays(self):
-        r = record('forms-0000286-0000728.json', 'awem2_a4b935b5')
+        r = record('awem2_a4b935b5')
         self.assertIs(without_unused_limbs(r), r)
 
     def test_indexes_rebuild_from_the_published_files(self):

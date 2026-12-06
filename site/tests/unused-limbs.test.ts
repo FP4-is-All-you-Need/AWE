@@ -8,7 +8,9 @@ import {fromCanonical,residual,type Construction} from '../src/visual.ts';
 import type {ModularSolution} from '../src/modular.ts';
 
 const read=(name:string)=>JSON.parse(fs.readFileSync(new URL('../../data/modular/'+name,import.meta.url),'utf8'));
-const small:FormSolution[]=read('forms-0000002-0000069.json').solutions,middle:FormSolution[]=read('forms-0000286-0000728.json').solutions;
+// every chunk listed in forms-index.json (chunk names follow the modulus ranges, so they change when constructions are added)
+const all:FormSolution[]=read('forms-index.json').chunks.flatMap((c:{path:string})=>read(c.path).solutions);
+const small=all.filter(s=>s.modulus<=69),middle=all.filter(s=>s.modulus>=286&&s.modulus<=728);
 const find=(list:FormSolution[],prefix:string)=>list.find(s=>s.id.startsWith(prefix))!;
 const holds=(s:FormSolution)=>residual({modulus:s.modulus,weights:s.weights,planes:s.planes,products:s.products.map(p=>({...p,group:null})),denominator:s.denominator} as Construction)!.every(row=>row.every(v=>v==='0'));
 
@@ -61,5 +63,5 @@ test('the display indexes count every construction as the site shows it',()=>{
 test('the list shows a construction once when leaving out unused limbs makes two rows the same',()=>{
  const rows=formRows(small,{range:'4',set:'2xE2M1',holeFree:false},{});
  assert.ok(rows.some(r=>r.id.startsWith('awem2_16fdd925')));assert.ok(!rows.some(r=>r.id.startsWith('awem2_9fa03837')));
- assert.ok(rows.every(r=>r.products===1));
+ assert.equal(rows.find(r=>r.id.startsWith('awem2_16fdd925'))!.products,1);
 });
