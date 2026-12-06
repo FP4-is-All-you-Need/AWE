@@ -1,0 +1,7 @@
+.form-cards h4{margin:8px 0 4px}
+.form-cards-grid{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-start}
+.form-card{display:flex;gap:8px;align-items:flex-start}
+.form-card-figure{flex:none;min-width:150px}
+.form-card-figure .law-row{width:auto}
+.form-card-table{border-collapse:collapse;font-size:14px;color:#1A1A1A}
+.form-card-table th,.form-card-table td{border:0.6px solid #1A1A1A;padding:1px 6px;text-align:left;font-weight:400}

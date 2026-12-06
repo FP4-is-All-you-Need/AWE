@@ -2,6 +2,7 @@ import {usePeriodicFormat} from './PeriodicFormat.tsx';
 import {useEffect,useId,useMemo,useState} from 'react';
 import {LawRow,MathText} from './PaperFigures.tsx';
 import {Expansion} from './Expansion.tsx';
+import {FormCards} from './FormCards.tsx';
 import {miniWeightStyle,textInk,whiteFill} from './compact.ts';
 import {PRODUCT_BANDS,productBand} from './ribbonColors.ts';
 import {connect,pool,type Construction,type Lane,type VisualCatalog} from './visual.ts';
@@ -175,6 +176,7 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
     <Expansion key={inspected.id} c={inspected} scope="prime."/>
    </>:null}
    {formsBy.get(openedModulus)&&<FormRows key={openedModulus} cell={formsBy.get(openedModulus)!} en={en}/>}
+   {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} en={en}/>}
   </div>}
  </details>;
 }
