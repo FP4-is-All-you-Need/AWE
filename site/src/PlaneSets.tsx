@@ -28,8 +28,8 @@ export function PlaneSets({c,side,onSelectPlane}:{c:Construction;side:'A'|'B';on
  const current=chosen&&c.planes?.[side].map((_,i)=>Number(planeValue(c,side,i,chosen)));
  const chooseInput=(x:string)=>{setInput(x);setChoice('');};
  return <div className="plane-sets" data-plane-sets={side} data-plane-sets-complete={result.complete}>
- <div className="plane-set-summary"><strong>{ja?'面の値の集合':'Plane value sets'}</strong> <MathText tex={`${side}\\in[${result.domain?.join(',')??'?'}]`}/><span>{choice||exclusions?(ja?'選択した表現':'Selected representation'):result.method==='saved_lut'?(ja?'表の採用値':'Table choice'):(ja?'検算に使う符号化':'Encoding used for checking')}</span>{result.holes.length>0&&<span>{ja?'穴':'Holes'} {result.holes.length}</span>}</div>
- <div data-alternative-explanation><strong>{ja?'別の符号化':'Alternative encodings'}</strong><p>{ja?`同じ${c.modulus?'剰余':'整数'}を別のリムの組で表すと、いくつもの面の値が同時に変わります。ある面の範囲を狭めると、別の面の範囲が広がることがあります。`:`Representing the same ${c.modulus?'residue':'integer'} with different limb values changes several planes at once. Reducing the range of one plane can increase the range of another.`}</p>
+ <div className="plane-set-summary"><strong>{ja?'平面の値の集合':'Plane value sets'}</strong> <MathText tex={`${side}\\in[${result.domain?.join(',')??'?'}]`}/><span>{choice||exclusions?(ja?'選択した表現':'Selected representation'):result.method==='saved_lut'?(ja?'表の採用値':'Table choice'):(ja?'検算に使う符号化':'Encoding used for checking')}</span>{result.holes.length>0&&<span>{ja?'穴':'Holes'} {result.holes.length}</span>}</div>
+ <div data-alternative-explanation><strong>{ja?'別の符号化':'Alternative encodings'}</strong><p>{ja?`同じ${c.modulus?'剰余':'整数'}を別のリムの組で表すと、いくつもの平面の値が同時に変わります。ある平面の範囲を狭めると、別の平面の範囲が広がることがあります。`:`Representing the same ${c.modulus?'residue':'integer'} with different limb values changes several planes at once. Reducing the range of one plane can increase the range of another.`}</p>
  <span>{ja?'消す値を選ぶ':'Choose a value to remove'}</span>{exclusions&&<button name="plane_diff_reset" onClick={()=>setExclusions('')}>{ja?'元に戻す':'Reset'}</button>}
  {diff?.blocked&&<span role="status">{ja?'この値は消せません':'Cannot remove these values'}</span>}
  </div>

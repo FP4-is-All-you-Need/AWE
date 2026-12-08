@@ -23,7 +23,7 @@ export function DifferenceDiagram({c,selected,onSelect}:{c:Construction;selected
  const expr=plan.direct.map((t,i)=>term(c.products[t].numerator!,`P_{${i}${i}}`,LIMB[i])).concat(plan.pairs.map(p=>term(c.products[p.term].numerator!,`M_{${p.i}${p.j}}`,coefficientColor(c,p.term)))).join('').replace(/^\+/,'');
  const corners=(x:number)=>[0,2].flatMap(r=>[0,2].map(col=>{const dx=col===0?-1:1,dy=r===0?1:-1,xv=x+(col===0?1:col)*C+dx*4.5,yh=TOP+(r===0?1:r)*C-dy*4.5,xo=x+(col===0?0:3*C)+dx*5.4,yo=TOP+(r===0?0:3*C)-dy*5.4;return `M ${xv} ${yo} V ${yh} H ${xo}`;})).join(' ');
 
- return <svg data-expansion={c.id} data-paper-difference width={1188} height={320.4} viewBox="0 0 1188 320.4" aria-label="全項の格子と面の積の和">
+ return <svg data-expansion={c.id} data-paper-difference width={1188} height={320.4} viewBox="0 0 1188 320.4" aria-label="全項の格子と平面の積の和">
  <Formula x={480} y={3} w={699} h={32} tex={'\\text{差の積 }M_{ij}=(a_{i}-a_{j})(b_{i}-b_{j})=P_{ii}+P_{jj}-a_{i}b_{j}-a_{j}b_{i}'} size={22.5}/>
  <Formula x={420} y={36} w={759} h={32} tex={'AB'+(c.modulus?'\\equiv':'=')+expr+(c.modulus?`\\pmod{${c.modulus}}`:'')} size={22.5}/>
  {XS.map((x,index)=><g key={index}>

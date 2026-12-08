@@ -7,7 +7,7 @@ export type PolarRow={id:string;m:number;vs:ValueSet;R:number;FA:number;FB:numbe
 export type PolarCatalog={schema_version:number;source_commit?:string;base_commit?:string;forms_index_sha256?:string;model_source_sha256:string;model_index_sha256:string;rows:PolarRow[]};
 export type Coefficients={wF:number;wE:number;wM:number;wA:number;kap:number;w6:number;lim:'f'|'i';K:number;b:number;pay:'min'|'kap'|'shift'};
 export const DEFAULT_COEFFICIENTS:Coefficients={wF:.245,wE:0,wM:.63,wA:.24,kap:77.44,w6:3.1,lim:'f',K:1,b:0,pay:'min'};
-export const COEFFICIENTS=[['wF','面','Planes',0,1,.005],['wE','符号化','Encoding',0,.5,.005],['wM','法','Modulus',0,2,.01],['wA','累積器','Accumulators',0,1,.01],['kap','穴の補正','Hole correction',0,400,.01],['w6','FP6 / FP4','FP6 / FP4',1,4,.05]] as const;
+export const COEFFICIENTS=[['wF','平面','Planes',0,1,.005],['wE','符号化','Encoding',0,.5,.005],['wM','法','Modulus',0,2,.01],['wA','累積器','Accumulators',0,1,.01],['kap','穴の補正','Hole correction',0,400,.01],['w6','FP6 / FP4','FP6 / FP4',1,4,.05]] as const;
 export function accumulator(r:PolarRow,s:Coefficients){return r.model?.[s.lim==='f'?'E32f':'E32i'][s.K]??null;}
 export function shift(r:PolarRow){
  if(!r.hA&&!r.hB)return null;

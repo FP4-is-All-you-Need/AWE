@@ -14,7 +14,7 @@ export function PaperCompact({c,blocks,selected,onSelect}:{c:Construction;blocks
  const positions=Array.from({length:blocks.length+2},(_,i)=>left+i*(pw+gap)),ink='#1A1A1A',rank=[0,.07,.14,.22];
  const tex=(x:number,y:number,w:number,text:string,size=20,color=ink)=><Formula x={x} y={y-size*.63} w={w} h={size*1.8} tex={text} size={size} color={color}/>;
  const click=(product:number)=>({role:'button',tabIndex:0,onClick:()=>onSelect(product),onKeyDown:(e:React.KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(product);}}});
- return <svg data-expansion={c.id} data-compact-expansion="true" data-paper-compact="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-label="全項と直接積と面の積をまとめた格子">
+ return <svg data-expansion={c.id} data-compact-expansion="true" data-paper-compact="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-label="全項と直接積と平面の積をまとめた格子">
  {positions.map((x,g)=><g key={g} data-compact-grid={g}>
  {g===0&&<>{c.weights.B.map((w,i)=><g key={i}><rect x={x+i*cell} y={top-(.10+.045)*u} width={cell} height={.09*u} fill="#000000" fillOpacity={rank[Math.min(i,3)]}/>{tex(x+i*cell,top-.24*u,cell,`b_{${i}}`,28)}{tex(x+i*cell,top-.10*u,cell,`\\times ${w}`,24)}</g>)}{c.weights.A.map((w,j)=><g key={j}><rect x={x-.22*u} y={top+j*cell} width={.165*u} height={cell} fill="#000000" fillOpacity={rank[Math.min(j,3)]}/>{tex(x-.39*u,top+(j+.5)*cell,.15*u,`a_{${j}}`,28)}{tex(x-.23*u,top+(j+.5)*cell,.19*u,`\\times ${w}`,24)}</g>)}</>}
  {c.weights.B.flatMap((_,j)=>c.weights.A.map((_,i)=>{

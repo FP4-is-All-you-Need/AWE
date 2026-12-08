@@ -9,7 +9,7 @@ for(const width of [1440,390])test(`spiral zoom keeps the chart at the frame's u
  expect(Math.abs(four.chart.left-four.frame.left)).toBeLessThan(1);expect(Math.abs(four.chart.top-four.frame.top)).toBeLessThan(1);expect(Math.abs(four.chart.width-4*one.chart.width)).toBeLessThan(2);
  // The legend keeps its zoom-1 size inside the surface, including the line on the zoomed labels.
  expect(Math.abs(four.legend.width-one.legend.width)).toBeLessThan(1);expect(four.legend.right).toBeLessThanOrEqual(four.surface.right+1);
- await expect(page.locator('[data-ribbon-legend] [data-mark-legend]')).toContainText('2倍以上の拡大で積と面 A/B の数');await expect(page.locator('[data-ribbon-counts]').first()).toBeAttached();
+ await expect(page.locator('[data-ribbon-legend] [data-mark-legend]')).toContainText('2倍以上の拡大で積と平面 A/B の数');await expect(page.locator('[data-ribbon-counts]').first()).toBeAttached();
  const start=Number(await frame.getAttribute('data-frame-height')),handle=page.locator('.ribbon-frame-resize');
  await handle.focus();for(let i=0;i<5;i++)await page.keyboard.press('ArrowDown');await expect(frame).toHaveAttribute('data-frame-height',String(start+50));
  await handle.evaluate(e=>e.scrollIntoView({block:'center'}));const b=(await handle.boundingBox())!;await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();await page.mouse.move(b.x+b.width/2,b.y+b.height/2+100,{steps:5});await page.mouse.up();

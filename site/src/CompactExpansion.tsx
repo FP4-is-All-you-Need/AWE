@@ -8,7 +8,7 @@ export function CompactExpansion({c,selected,onSelect}:{c:Construction;selected:
  const paper=compactBlocks(c);
  const found=blockPairs(c),blocks=found&&[...found.A,...found.B].every(p=>Math.abs(p[0]-p[1])===1)?found:null;
  const direct=c.products.flatMap((_,k)=>productCells(c,k).length===1?[k]:[]),mixed=c.products.flatMap((_,k)=>productCells(c,k).length!==1?[[k]]:[]),groups=[...(direct.length?[direct]:[]),...mixed],cell=72,gap=Math.max(90,cell*.17/.25),left=cell*.40/.25,top=72,n=c.weights.B.length,m=c.weights.A.length,panel=n*cell+gap,width=left+(groups.length+1)*panel,height=top+m*cell+135;
- return <>{paper?<PaperCompact c={c} blocks={paper} selected={selected} onSelect={onSelect}/>:<svg data-expansion={c.id} data-compact-expansion="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-label="全項と直接積と面の積をまとめた格子">
+ return <>{paper?<PaperCompact c={c} blocks={paper} selected={selected} onSelect={onSelect}/>:<svg data-expansion={c.id} data-compact-expansion="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} aria-label="全項と直接積と平面の積をまとめた格子">
  {[null,...groups].map((group,g)=>{const x=left+g*panel,mixedGroup=group!==null&&group!==direct;return <g key={g} data-compact-grid={g}>
  {g>0&&<Formula x={x-gap+4} y={top+m*cell/2-18} w={gap-54} h={40} tex={g===1?(c.modulus?'\\equiv':'='):'+'} size={24}/>}
  <Formula x={x} y={2} w={n*cell} h={40} tex={group?`\\sum_{t\\in\\{${group.join(',')}\\}}c_{t}T_{t}`:`${c.denominator===1?'':c.denominator}AB`} size={18}/>

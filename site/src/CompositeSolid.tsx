@@ -201,6 +201,6 @@ export function CompositeSolid({view,components,en}:{view:SolidView;components:n
    <g transform={`translate(${shiftBefore[0]} ${shiftBefore[1]})`}>{draw(before)}</g>
    <g transform={`translate(${shiftAfter[0]} ${shiftAfter[1]})`}>{draw(after)}</g>
   </svg>
-  <figcaption>{en?'Left: one construction per prime-power factor, combined by the Chinese remainder theorem (CRT). The right side is one computation modulo the composite, drawn on each plate reduced modulo the factor of that colour. The striped block is one product shared by the components. Filled cells are products of single limbs; light layers are products of planes formed by adding limbs.':'左は、素数の冪の因数ごとの構成を中国剰余定理（CRT）で合わせたものです。右は合成数を法とする 1 つの計算で、各板はそれを同じ色の因数を法として見たものです。縞のブロックは、各成分が共有する 1 本の積です。塗ったセルはリムどうしの積、薄い層はリムを足した面どうしの積です。'}</figcaption>
+  <figcaption>{en?'Left: one construction per prime-power factor, combined by the Chinese remainder theorem (CRT). The right side is one computation modulo the composite, drawn on each plate reduced modulo the factor of that colour. Each striped block is one product shared by two or more components. Filled cells are products of single limbs; light layers are products of planes formed by adding limbs.':'左は、素数の冪の因数ごとの構成を中国剰余定理（CRT）で合わせたものです。右は合成数を法とする 1 つの計算で、各板はそれを同じ色の因数を法として見たものです。縞のブロックはどれも、2 つ以上の成分が共有する 1 本の積です。塗ったセルはリムどうしの積、薄い層はリムを足した平面どうしの積です。'}</figcaption>
  </figure>;
 }

@@ -20,7 +20,7 @@ test('tiles expand, filtering and URL survive reload',async({page})=>{
 test('mobile controls and product details remain available',async({page})=>{
  await page.setViewportSize({width:390,height:844});await page.goto('/');
  await expect(page.locator('#catalog .product')).toHaveCount(6);
- await expect(page.getByLabel('面 1 枚のコスト',{exact:true})).toBeVisible();
+ await expect(page.getByLabel('平面 1 枚のコスト',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 test('board round trip verifies inside worker and rejects a damaged construction',async({page})=>{
@@ -63,7 +63,7 @@ test('modular selections reproduce K conditions and retain independent URLs',asy
  await page.goto('/');const modular=page.locator('#modular');
  await expect(modular.locator('.candidate')).not.toHaveCount(0);
  await expect(modular.locator('.candidate').filter({hasText:'59 積'}).first()).toBeVisible();
- await modular.getByLabel('法の組の面 1 枚のコスト',{exact:true}).fill('1');
+ await modular.getByLabel('法の組の平面 1 枚のコスト',{exact:true}).fill('1');
  const original62=modular.locator('.candidate').filter({hasText:'62 積'}).filter({hasText:'18 法'}).filter({hasText:'53 bit'}).filter({hasText:'8254'});
  await original62.click();
  await expect(modular.locator('.selection')).toContainText('18 法');

@@ -43,7 +43,7 @@ for(const lang of ['en','ja'])test(`periodic cells and the spiral count a constr
  await cell.click();
  const row=page.locator('[data-prime-forms-detail] tr[data-prime-form]').first();await expect(row.locator('td').nth(2)).toHaveText('1');await row.locator('button').click();
  await expect(page.locator('[data-section^="prime.form.detail."]').first().locator('select[name=product_index] option')).toHaveCount(2);
- const tip=lang==='en'?'Products 1 · Planes A / B 1 / 1':'積 1 · 面 A / B 1 / 1';
+ const tip=lang==='en'?'Products 1 · Planes A / B 1 / 1':'積 1 · 平面 A / B 1 / 1';
  for(const query of ['prime_set=fp6&periodic_fp6=8xE2M3&',''] as const){
   await page.goto(`/?lang=${lang}&${query}section=polar-periodic&polar_modulus=4`);
   const detail=page.locator('[data-polar-form-detail] [data-section^="polar.detail."]');await expect(detail).toHaveCount(1,{timeout:30000});

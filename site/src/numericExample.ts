@@ -35,7 +35,7 @@ export function inverse(n:bigint,p:bigint):bigint{
 }
 export type Plan={id:string;modulus:number;weights:{A:number[];B:number[]};planes:{A:number[][];B:number[][]};products:{a:number;b:number;numerator:number}[];denominator:number;encode:(v:bigint,side:'A'|'B')=>number[]|undefined;faceValue?:(side:'A'|'B',plane:number,t:number[])=>bigint;maxK?:number|null;bounds?:{A:bigint;B:bigint};inputRanges?:{A?:InputRange;B?:InputRange}};
 export function constructionPlan(c:Construction):Plan{
- if(!c.planes||c.products.some(p=>p.numerator===null))throw Error('面と係数の値がありません');
+ if(!c.planes||c.products.some(p=>p.numerator===null))throw Error('平面と係数の値がありません');
  return {...c,inputRanges:{A:constructionInputRange(c,'A'),B:constructionInputRange(c,'B')},planes:c.planes,products:c.products.map(p=>({...p,numerator:p.numerator!})),encode:(v,side)=>encodeConstruction(c,v,side),faceValue:(side,plane,t)=>planeValue(c,side,plane,t),maxK:c.max_k};
 }
 const fixedEncodings=new WeakMap<Construction,Partial<Record<'A'|'B',Representations>>>();

@@ -53,8 +53,8 @@ test('sliders and direct b/K URLs reproduce the saved diagram and totals',async(
 test('every saved tier shows limb weights on both grid axes and face counts',async({page})=>{
  await page.goto('/?lang=ja&b=53&K=8192');await page.locator('.law-button').first().waitFor();
  const tiles=page.locator('.law-button');expect(await tiles.count()).toBeGreaterThan(40);
- const labels=await tiles.evaluateAll(nodes=>nodes.map(n=>({title:n.querySelector('title')?.textContent,weights:[...n.querySelectorAll('.svg-math')].map(x=>x.textContent).filter(x=>x?.includes('重み')).length,faces:[...n.querySelectorAll('text')].map(t=>t.textContent).find(t=>t?.includes('面 A'))})));
- expect(labels.every(t=>t.weights===1&&t.title?.includes('重み A')&&t.faces?.includes('面 A'))).toBe(true);
+ const labels=await tiles.evaluateAll(nodes=>nodes.map(n=>({title:n.querySelector('title')?.textContent,weights:[...n.querySelectorAll('.svg-math')].map(x=>x.textContent).filter(x=>x?.includes('重み')).length,faces:[...n.querySelectorAll('text')].map(t=>t.textContent).find(t=>t?.includes('平面 A'))})));
+ expect(labels.every(t=>t.weights===1&&t.title?.includes('重み A')&&t.faces?.includes('平面 A'))).toBe(true);
 });
 
 test('selected law expands its real coefficients, saved encoding and linked planes',async({page})=>{
@@ -64,7 +64,7 @@ test('selected law expands its real coefficients, saved encoding and linked plan
  const tops=await page.locator('[data-expansion] [data-product]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().top));expect(new Set(tops).size).toBe(1);
  await page.getByRole('button',{name:'積 3',exact:true}).click();await page.locator('input[name=plane_values]').check();
  await expect(page.locator('.selected-values')).toContainText('合同な剰余');
- await page.locator('.paper-lane summary').filter({hasText:'面を作る流れ（A / B）'}).click();await expect(page.getByRole('button',{name:'A の面 3',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.locator('.paper-lane summary').filter({hasText:'平面を作る流れ（A / B）'}).click();await expect(page.getByRole('button',{name:'A の平面 3',exact:true})).toHaveAttribute('aria-pressed','true');
  await page.locator('.paper-lane summary').filter({hasText:'保存LUTの符号化と数直線'}).click();await page.locator('input[name=encode_value]').fill('23');await expect(page.locator('.encoding')).toContainText('−8');
  await page.reload();await expect(page.locator('[data-expansion]')).toBeVisible();
  expect(await page.locator('.katex-error').count()).toBe(0);
@@ -76,8 +76,8 @@ test('replacement candidates show prime collisions and update totals and URL',as
  const blocked=page.locator('.candidate').filter({hasText:'素因数の衝突'});expect(await blocked.count()).toBeGreaterThan(0);await expect(blocked.first().getByRole('button')).toBeDisabled();
  const candidates=page.locator('.candidate');let replacement;
  for(let i=0;i<await candidates.count();i++){const row=candidates.nth(i),text=await row.innerText(),button=row.getByRole('button');if(await button.isEnabled()&&!text.includes('入替え後 62積')){replacement=row;break;}}
- expect(replacement).toBeTruthy();const text=await replacement!.innerText();const expected=text.match(/入替え後 (\d+)積/)![1];const faces=text.match(/入替え後 \d+積・面 (\d+) \/ (\d+)/)!;await replacement!.getByRole('button').click();
- await expect(page.locator('.paper-lane h1')).toContainText(expected+'積');await expect(page.locator('.paper-lane h1')).toContainText(`面 A ${faces[1]} / B ${faces[2]}`);await expect(page.locator('.paper-lane h1')).toContainText('利用者が作った組');expect(page.url()).toContain('replace=');
+ expect(replacement).toBeTruthy();const text=await replacement!.innerText();const expected=text.match(/入替え後 (\d+)積/)![1];const faces=text.match(/入替え後 \d+積・平面 (\d+) \/ (\d+)/)!;await replacement!.getByRole('button').click();
+ await expect(page.locator('.paper-lane h1')).toContainText(expected+'積');await expect(page.locator('.paper-lane h1')).toContainText(`平面 A ${faces[1]} / B ${faces[2]}`);await expect(page.locator('.paper-lane h1')).toContainText('利用者が作った組');expect(page.url()).toContain('replace=');
  await page.reload();await expect(page.locator('.paper-lane h1')).toContainText(expected+'積');
 });
 
@@ -88,7 +88,7 @@ test('default selection and three tile clicks update the actual details',async({
 });
 test('initial 18 tiles carry mod labels, weights and counts',async({page})=>{
  await page.goto('/?lang=ja');const tiles=page.locator('.paper-lane .law-button');await expect(tiles).toHaveCount(18);await expect(page.locator('.paper-lane h1')).toContainText('18法・62積');
- const strings=await tiles.allTextContents();expect(strings.every(s=>s.includes('mod')&&s.includes('重み')&&s.includes('面 A')&&!s.includes('p='))).toBe(true);
+ const strings=await tiles.allTextContents();expect(strings.every(s=>s.includes('mod')&&s.includes('重み')&&s.includes('平面 A')&&!s.includes('p='))).toBe(true);
 });
 
 test('precision, bit slider, numeric input and URL synchronize at 53 47 24',async({page})=>{
@@ -121,10 +121,10 @@ test('integer input changes encoding and a staircase point selects its width',as
 });
 
 test('plane columns and product selection highlight each other',async({page})=>{
- await page.goto('/?lang=ja');await page.locator('.paper-lane summary').filter({hasText:'面を作る流れ（A / B）'}).click();await expect(page.getByLabel('A 側のリムから面への流れ',{exact:true})).toContainText('2 リムの面（1 面）');
+ await page.goto('/?lang=ja');await page.locator('.paper-lane summary').filter({hasText:'平面を作る流れ（A / B）'}).click();await expect(page.getByLabel('A 側のリムから平面への流れ',{exact:true})).toContainText('2 リムの平面（1 平面）');
  const bSide=page.locator('.paper-lane details[data-side-details=B][data-side-kind=flow]');if(await bSide.getAttribute('open')===null)await bSide.locator(':scope > summary').click();
- await page.getByRole('button',{name:'積 3',exact:true}).click();await expect(page.getByRole('button',{name:'A の面 3',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'B の面 3',exact:true})).toHaveAttribute('aria-pressed','true');
- await page.getByLabel('A 側のリムから面への流れ',{exact:true}).getByRole('button',{name:'A の面 1',exact:true}).click();await expect(page.getByRole('button',{name:'積 1',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByRole('button',{name:'積 3',exact:true}).click();await expect(page.getByRole('button',{name:'A の平面 3',exact:true})).toHaveAttribute('aria-pressed','true');await expect(page.getByRole('button',{name:'B の平面 3',exact:true})).toHaveAttribute('aria-pressed','true');
+ await page.getByLabel('A 側のリムから平面への流れ',{exact:true}).getByRole('button',{name:'A の平面 1',exact:true}).click();await expect(page.getByRole('button',{name:'積 1',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 
 test('plane bands show the actual saved FP4 values rather than the ambient set',async({page})=>{

@@ -15,7 +15,7 @@ export function SavedPlaneValues({c,side,plane}:{c:Construction;side:'A'|'B';pla
  const en=useLanguage()==='en',values=savedPlaneValues(c,side,plane);
  if(values===null)return <p data-plane-values-missing style={{fontSize:16,margin:'2px 0'}}>—</p>;
  const declared=(c.additional?.plane_sets as Record<string,string[]>|undefined)?.[side]?.[plane];
- if(declared&&declared!=='2xE2M1')return <p data-saved-plane-values={side+'.'+plane} style={{overflowWrap:'anywhere'}}>{en?'Stored plane values':'保存表の面の値'} ({declared}): {values.join(', ')}</p>;
+ if(declared&&declared!=='2xE2M1')return <p data-saved-plane-values={side+'.'+plane} style={{overflowWrap:'anywhere'}}>{en?'Stored plane values':'保存表の平面の値'} ({declared}): {values.join(', ')}</p>;
  const outside=values.filter(v=>!FP4_VALUES.includes(v));
  const residues=c.modulus>0?[...new Set(values.map(v=>((v%c.modulus)+c.modulus)%c.modulus))].sort((a,b)=>a-b):null;
  return <div className="paper-scroll" style={{fontSize:16,margin:'2px 0'}}>
@@ -45,12 +45,12 @@ export function PlaneFlow({c,side,selectedProduct,onSelectPlane,showValues}:{c:C
  const height=top+Math.max((sourceCount-1)*spacing+sourceBoxH+(c.plane_moduli?24:0),...groups.map((g,column)=>g.length?g.length*columnSpacing[column]:0))+28;
  const width=groups[1].length?planeXs[1]+(showValues?920:260):groups[0].length?planeXs[0]+(showValues?920:260):Math.max(430,sourceX+boxW+20);
  const sourceY=(i:number)=>top+i*spacing;
- return <section data-plane-flow={side} data-flow-weights={c.weights[side].join(',')} data-flow-column-rows={groups.map(g=>g.length).join(',')} aria-label={`${side} 側のリムから面への流れ`} style={{fontSize:16}}>
- <div className="paper-scroll"><svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${side} 側：元のリム、2 リムの面、3 リム以上の面`}>
+ return <section data-plane-flow={side} data-flow-weights={c.weights[side].join(',')} data-flow-column-rows={groups.map(g=>g.length).join(',')} aria-label={`${side} 側のリムから平面への流れ`} style={{fontSize:16}}>
+ <div className="paper-scroll"><svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${side} 側：元のリム、2 リムの平面、3 リム以上の平面`}>
  <defs>{rows.map((_,index)=><marker key={index} id={`${marker}-${index}`} data-flow-arrowhead={index} markerUnits="userSpaceOnUse" viewBox="0 0 8 8" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z" fill={planeColor(index)}/></marker>)}</defs>
  <text x={sourceX} y={28} fontSize={16}>元のリム（{sourceCount} リム）</text>
- <text x={sourceX} y={54} fontSize={14}>1リム以下を使う面：{single.length} 面</text>
- {groups.map((group,column)=>group.length>0&&<text key={column} x={planeXs[column]} y={28} fontSize={16}>{column===0?'2 リムの面':'3 リム以上の面'}（{group.length} 面）</text>)}
+ <text x={sourceX} y={54} fontSize={14}>1リム以下を使う平面：{single.length} 平面</text>
+ {groups.map((group,column)=>group.length>0&&<text key={column} x={planeXs[column]} y={28} fontSize={16}>{column===0?'2 リムの平面':'3 リム以上の平面'}（{group.length} 平面）</text>)}
  {groups.flatMap((group,column)=>group.flatMap(({row,index},position)=>row.flatMap((coefficient,i)=>{
  if(coefficient===0)return [];
  const sources=row.flatMap((v,k)=>v?[k]:[]),port=sources.indexOf(i);
@@ -66,22 +66,22 @@ export function PlaneFlow({c,side,selectedProduct,onSelectPlane,showValues}:{c:C
  const color=side==='A'?directColor(c,i,Math.min(i,c.weights.B.length-1)):directColor(c,Math.min(i,c.weights.A.length-1),i),sourcePlanes=single.filter(p=>first(p.row)===i);
  return <g key={i} data-flow-limb={i} data-original-index={originalIndices(c,side)[i]}>
  {!sourcePlanes.length&&<Formula x={sourceX} y={sourceY(i)} w={boxW} h={36} tex={`\\{${symbol}_{${i}}\\}`} size={20} color={color}/>}
- {sourcePlanes.map(({row,index},slot)=>{const product=planeProduct(index),ink=planeColor(index),selected=active===index;return <g key={index} data-flow-plane={index} data-product-index={product} data-block-color={ink} role="button" tabIndex={0} aria-label={`${side} の面 ${index+1}`} aria-pressed={selected} onClick={()=>onSelectPlane(index)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectPlane(index);}}}>
+ {sourcePlanes.map(({row,index},slot)=>{const product=planeProduct(index),ink=planeColor(index),selected=active===index;return <g key={index} data-flow-plane={index} data-product-index={product} data-block-color={ink} role="button" tabIndex={0} aria-label={`${side} の平面 ${index}`} aria-pressed={selected} onClick={()=>onSelectPlane(index)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectPlane(index);}}}>
  <rect data-flow-box="source" data-flow-paint x={sourceX+slot*230} y={sourceY(i)} width={230} height={sourceBoxH} fill={product===undefined?ink:productBaseColor(c,product)} fillOpacity={product===undefined?DIRECT_FILL_OPACITY:productFillOpacity(c,product)} stroke={ink} strokeWidth={selected?3:2}/>
  <foreignObject data-flow-destination x={sourceX+slot*230+8} y={sourceY(i)+3} width={104} height={30}><div className="svg-math" style={{justifyContent:'flex-start',fontSize:20,color:textInk(ink)}}><MathText tex={`\\{${expression(row,symbol)}\\}`}/></div></foreignObject>
  {showValues&&<InlinePlaneBand c={c} side={side} plane={index} x={20+slot*560} y={sourceY(i)-2}/>}
- <text data-flow-plane-label x={sourceX+slot*230+(c.plane_moduli?8:118)} y={sourceY(i)+(c.plane_moduli?52:22)} fontSize={14} fill={textInk(ink)}>面 {index+1} · T {c.products.flatMap((p,k)=>p[side==='A'?'a':'b']===index?[k+1]:[]).join(',')}{c.plane_moduli?` · mod ${c.plane_moduli[side][index]}`:''}</text>
+ <text data-flow-plane-label x={sourceX+slot*230+(c.plane_moduli?8:118)} y={sourceY(i)+(c.plane_moduli?52:22)} fontSize={14} fill={textInk(ink)}>平面 {index} · T {c.products.flatMap((p,k)=>p[side==='A'?'a':'b']===index?[k]:[]).join(',')}{c.plane_moduli?` · mod ${c.plane_moduli[side][index]}`:''}</text>
  </g>;})}
  <Formula x={sourceX} y={sourceY(i)+(c.plane_moduli?58:36)} w={boxW} h={20} tex={`w=${c.weights[side][i]},\\;[${symbol}_{${originalIndices(c,side)[i]}}]`} size={14}/>
  </g>;
  })}
 
  {groups.flatMap((group,column)=>group.map(({row,index},position)=>{
- const y=top+(position+.5)*columnSpacing[column],selected=active===index,color=planeColor(index),product=planeProduct(index),uses=c.products.flatMap((p,i)=>p[side==='A'?'a':'b']===index?[i+1]:[]),values=showValues?savedPlaneValues(c,side,index):null;
- return <g key={index} data-flow-plane={index} data-product-index={product} data-block-color={color} role="button" tabIndex={0} aria-label={`${side} の面 ${index+1}`} aria-pressed={selected} style={{cursor:'pointer'}} onClick={()=>onSelectPlane(index)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectPlane(index);}}}>
+ const y=top+(position+.5)*columnSpacing[column],selected=active===index,color=planeColor(index),product=planeProduct(index),uses=c.products.flatMap((p,i)=>p[side==='A'?'a':'b']===index?[i]:[]),values=showValues?savedPlaneValues(c,side,index):null;
+ return <g key={index} data-flow-plane={index} data-product-index={product} data-block-color={color} role="button" tabIndex={0} aria-label={`${side} の平面 ${index}`} aria-pressed={selected} style={{cursor:'pointer'}} onClick={()=>onSelectPlane(index)} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectPlane(index);}}}>
  <rect data-flow-paint x={planeXs[column]+4} y={y-18} width={244} height={36} fill={product===undefined?color:productBaseColor(c,product)} fillOpacity={product===undefined?PLANE_FILL_OPACITY:productFillOpacity(c,product)} stroke={color} strokeWidth={selected?3:2}/>
  <foreignObject data-flow-destination x={planeXs[column]+8} y={y-16} width={240} height={32}><div className="svg-math" style={{justifyContent:'flex-start',fontSize:20,color:textInk(color)}}><MathText tex={`\\{${expression(row,symbol)}\\}`}/></div></foreignObject>
- <text data-flow-plane-label x={planeXs[column]+(showValues?258:8)} y={y+(showValues?5:38)} fontSize={14} fill={textInk(color)}>面 {index+1} · T {uses.join(',')}{c.plane_moduli?` · mod ${c.plane_moduli[side][index]}`:''}</text>
+ <text data-flow-plane-label x={planeXs[column]+(showValues?258:8)} y={y+(showValues?5:38)} fontSize={14} fill={textInk(color)}>平面 {index} · T {uses.join(',')}{c.plane_moduli?` · mod ${c.plane_moduli[side][index]}`:''}</text>
 
  {values!==null&&<InlinePlaneBand c={c} side={side} plane={index} x={planeXs[column]+360} y={y-20}/>}
 

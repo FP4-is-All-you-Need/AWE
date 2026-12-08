@@ -16,8 +16,8 @@ export function countedCost(c:CostCounts,dims:{m:number;n:number;k:number},setti
  const {m,n,k}=dims,valid=[m,n,k].every(v=>Number.isFinite(v)&&v>0);
  const term=(name:string,count:number|null,unit:string,reason:string):CostTerm=>({name,value:valid&&count!==null&&nonnegative(unit)!==null?finite(count*nonnegative(unit)!):null,reason:!valid?'行列サイズ未設定':count===null?reason:nonnegative(unit)===null?'単価未設定':null});
  const product=term('積',c.products*m*n*k,settings.product,'積数の値なし');
- const plane=term('面',c.facesB===null?null:(c.facesA*m+c.facesB*n)*k,settings.plane,'B側の面数の値なし');
- const add=term('加減算',settings.additionModel==='naive'&&a!==null&&b!==null?(a*m+b*n)*k:null,settings.add,settings.additionModel==='unknown'?'面の加減算：計算法未設定':'加減算回数の値なし');
+ const plane=term('平面',c.facesB===null?null:(c.facesA*m+c.facesB*n)*k,settings.plane,'B側の平面数の値なし');
+ const add=term('加減算',settings.additionModel==='naive'&&a!==null&&b!==null?(a*m+b*n)*k:null,settings.add,settings.additionModel==='unknown'?'平面の加減算：計算法未設定':'加減算回数の値なし');
  const frequency=nonnegative(settings.frequency);
  const noHoles=!c.needsCorrection;
  const correction:CostTerm=noHoles?{name:'補正',value:0,reason:null}:term('補正',frequency===null?null:frequency*m*n*k,settings.correction,'補正イベント頻度未設定');

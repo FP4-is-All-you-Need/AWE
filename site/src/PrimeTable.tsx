@@ -19,6 +19,8 @@ import {useInclusion} from './valueSetInclusion.ts';
 import {VALUE_SET_LABEL,pageFormat} from './valueSets.ts';
 import {setSourceTitle} from './sources.ts';
 import {accumulable} from './accumulation.ts';
+import {componentComparison,DEFAULT_COEFFICIENTS,groupRows,kind,pick,type PolarCatalog} from './polarModel.ts';
+import {base13ModProducts} from './base13Reference.ts';
 import './prime-table.css';
 
 const SET_LABEL=VALUE_SET_LABEL;
@@ -37,12 +39,45 @@ function FormRows({cell,en}:{cell:FormCell;en:boolean}){
  if(!entries.length)return null;
  return <div className="prime-forms" data-prime-forms-detail>
   <h4>{t('単独の法の構成','Single modular constructions')}</h4>
-  <table><thead><tr><th>{t('値の集合','Value set')}</th><th>{t('穴','Holes')}</th><th>{t('積','Products')}</th><th>{t('面 A / B','Planes A / B')}</th></tr></thead>
+  <table><thead><tr><th>{t('値の集合','Value set')}</th><th>{t('穴','Holes')}</th><th>{t('積','Products')}</th><th>{t('平面 A / B','Planes A / B')}</th></tr></thead>
   <tbody>{entries.map(f=><tr key={f.kind+f.id} data-prime-form={f.id} data-kind={f.kind} data-opened={f.id===openedId} onClick={()=>setOpenedId(f.id)}><td><button type="button" className="molecule-select" aria-pressed={f.id===openedId}>{SET_LABEL[f.value_set]??f.value_set}</button></td>
    <td>{f.holes&&(f.holes.A||f.holes.B)?`${f.holes.A} / ${f.holes.B}${f.holes.exact?'':t('(上限)',' (upper bound)')}`:t('なし','none')}</td>
    <td>{f.products}</td><td>{f.planes[0]} / {f.planes[1]}</td></tr>)}</tbody></table>
   {opened&&<div data-prime-form-expansion={opened.id}>{error?<p role="alert">{error}</p>:built?.id!==opened.id?<p>{t('読み込み中','Loading')}</p>:<Expansion key={built.id} c={built} scope="prime.form."/>}</div>}
  </div>;
+}
+/** Composite moduli whose combined construction in the catalog needs no more products than its prime-power factors
+ separately and than the base-13 reference, with the same filters as the composite table. */
+function useCompositeModuli(sets:string[]|undefined,holes:boolean){
+ const [data,setData]=useState<PolarCatalog>();
+ useEffect(()=>{if(!sets||data)return;let alive=true;read<PolarCatalog>('visualization/polar-catalog.json').then(d=>{if(alive)setData(d);}).catch(()=>{});return()=>{alive=false;};},[sets,data]);
+ return useMemo(()=>{if(!data||!sets)return [];
+  const groups=groupRows(data.rows.filter(r=>r.m>=2&&r.m<=65536&&sets.includes(r.vs)&&r.inCatalog&&(holes||(!r.hA&&!r.hB))));
+  return [...groups.keys()].filter(m=>kind(m)==='composite').flatMap(m=>{const c=componentComparison(m,groups,DEFAULT_COEFFICIENTS);if(!c.best||c.sum===null||c.best.R>c.sum)return [];
+   // The base-13 reference is at least (digits for m)^2, so the exact count is needed only above that bound.
+   let digits=1;while(15**digits<m)digits++;if(c.best.R>digits*digits&&c.best.R>base13ModProducts(m))return [];
+   return [{m,products:pick(groups.get(m)!,DEFAULT_COEFFICIENTS,'products')!.R,sum:c.sum}];}).sort((a,b)=>a.m-b.m);
+ },[data,sets,holes]);
+}
+/** The constructions of one modulus in the forms catalog on the shown value sets, fewest products first, as constructions,
+ and the fewest of each value set and hole kind as the rows of the single modular constructions table. */
+function useFormConstructions(modulus:number|null,sets:string[]|undefined,holes:boolean,limit:number){
+ const [built,setBuilt]=useState<{modulus:number;list:Construction[];cell:FormCell}>();
+ useEffect(()=>{if(modulus===null||!sets)return;let alive=true;
+  read<FormsIndex>('modular/forms-index.json').then(index=>{const chunk=index.chunks.find(c=>c.modulus_min<=modulus&&modulus<=c.modulus_max);return chunk?read<ModularForms>('modular/'+chunk.path,chunk.sha256).then(d=>d.solutions):[];})
+   .then(all=>{if(!alive)return;
+    const shown=all.filter(s=>s.modulus===modulus&&s.products.length<=limit&&sets.includes(s.plane_sets.A[0])&&(holes||!(s.holes?.A||s.holes?.B))).sort((a,b)=>a.products.length-b.products.length||a.id.localeCompare(b.id));
+    const best=new Map<string,PrimeForm>();
+    for(const s of shown){
+     const kind=s.holes?.A||s.holes?.B?'holes' as const:'hole_free' as const,key=s.plane_sets.A[0]+':'+kind,old=best.get(key);
+     const f:PrimeForm={modulus,prime:0,exponent:0,value_set:s.plane_sets.A[0],kind,products:s.products.length,planes:[s.planes.A.length,s.planes.B.length],holes:s.holes?{A:s.holes.A,B:s.holes.B,exact:s.holes.exact??true}:undefined,id:s.id};
+     if(!old||f.products<old.products||f.products===old.products&&f.planes[0]+f.planes[1]<old.planes[0]+old.planes[1])best.set(key,f);
+    }
+    const entries=[...best.values()].sort((a,b)=>a.kind.localeCompare(b.kind)||a.products-b.products);
+    setBuilt({modulus,list:shown.map(formConstruction),cell:{entries,fewer:false,onlyWider:false,excludedFewer:false}});})
+   .catch(()=>{});
+  return()=>{alive=false;};},[modulus,sets,holes,limit]);
+ return built?.modulus===modulus?built:undefined;
 }
 /** FP4's fewest products per prime-power modulus (the same saved catalogs as the FP4 page, without FP6 sets), for the FP6 marks only. */
 function useFP4Fewest(enabled:boolean){
@@ -67,6 +102,7 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
  // The fewer mark of the FP6 and FP8 pages and the FP6-only mark compare with FP4, so they wait for the FP4 minima.
  const fp4=useFP4Fewest(tab!=='fp4'&&!!forms&&withForms);
  const inclusion=useInclusion(),shownSets=useMemo(()=>inclusion&&heldOn(valueSet,inclusion),[inclusion,valueSet]);
+ const composites=useCompositeModuli(withForms&&shownSets?shownSets:undefined,withHoles);
  const formsBy=useMemo(()=>forms&&shownSets&&withForms&&(tab==='fp4'||fp4.fewest)?formCells(forms,tab,shownSets,withHoles,saved,fp4.fewest):new Map<number,FormCell>(),[forms,withForms,tab,withHoles,saved,shownSets,fp4.fewest]);
  const table=useMemo(()=>primeTableData(all,sets,formsBy,tab!=='fp4'),[all,sets,formsBy,tab]),measured=useMeasuredWidth();
  const shownForm=(m:number)=>{const f=formsBy.get(m);return f&&(f.hole_free||f.holes)?f:undefined;};
@@ -87,7 +123,13 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
  const comparison=compareId==='none'?undefined:choices.find(l=>l.id===compareId)??choices.find(l=>l.bits===lane?.bits&&different(l))??choices.find(different)??choices[0];
  const compared=new Set(comparison?.moduli??[]);
  const shownModulus=openedModulus??selectedConstruction?.modulus??lane?.moduli[0];
- const variants=table.byModulus.get(shownModulus??0)??all.filter(c=>c.modulus===shownModulus);
+ const savedVariants=table.byModulus.get(shownModulus??0)??all.filter(c=>c.modulus===shownModulus);
+ // A composite modulus of the list below has no saved construction; its constructions come from the forms catalog.
+ // A composite modulus shows only the constructions with no more products than its factors separately and the base-13 reference.
+ const openedComposite=openedModulus===null?undefined:composites.find(c=>c.m===openedModulus);
+ const compositeLimit=useMemo(()=>openedComposite?Math.min(openedComposite.sum,base13ModProducts(openedComposite.m)):Infinity,[openedComposite]);
+ const composite=useFormConstructions(openedComposite?openedComposite.m:null,shownSets||undefined,withHoles,compositeLimit);
+ const variants=savedVariants.length?savedVariants:composite?.list??[];
  const inspected=variants.find(c=>c.id===openedId)??variants.find(c=>used.has(c.id))??variants[0];
  const cells=table.columns.flatMap(c=>c.powers),shown=new Set(cells.map(p=>p.modulus));
  const other=lane?.moduli.filter(m=>!shown.has(m))??[];
@@ -163,6 +205,12 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
    <div className="prime-beyond-cells">{table.beyond.map(p=>{const fc=formsBy.get(p.modulus),form=shownForm(p.modulus),products=(form?.hole_free??form?.holes)?.products??table.byModulus.get(p.modulus)?.find(c=>accumulable(c.max_k))?.products.length;return <button key={p.modulus} type="button" data-prime-beyond={p.modulus} data-prime-base={p.prime} data-exponent={p.exponent} data-forms={form?(form.hole_free?'hole_free':'holes'):'none'} data-forms-only-wider={!!fc?.onlyWider} aria-pressed={openedModulus===p.modulus} title={`${p.modulus}${formTitle(p.modulus)}`} onClick={()=>open(p.modulus)}>
     <span className="prime-beyond-number">{p.exponent>1?<MathText tex={`${p.prime}^{${p.exponent}}`}/>:p.modulus}</span><span className="prime-beyond-products">{products!==undefined&&<>{products}{en?' products':'積'}</>}</span>{form?(form.hole_free?'◢':'◿'):''}{fc?.onlyWider?' 6':''}</button>;})}</div>
   </details>}
+  {/* outside the contents and its numbering, so that the numbers of the sections below it do not change */}
+  {!!composites.length&&<div data-contents-parent="[data-contents-none]"><details className="prime-beyond" data-section="prime-composites" data-prime-composites-list>
+   <summary>{en?`Composite moduli with a construction using no more products than the prime-power factors combined or than base-13 limbs (${composites.length})`:`因子ごとの計算と基数 13 のリムのどちらよりも積が多くない構成がある合成数の法(${composites.length}法)`}</summary>
+   <div className="prime-beyond-cells">{composites.map(({m,products})=><button key={m} type="button" data-prime-composite={m} aria-pressed={openedModulus===m} title={String(m)} onClick={()=>open(m)}>
+    <span className="prime-beyond-number">{m}</span><span className="prime-beyond-products">{products}{en?' products':'積'}</span></button>)}</div>
+  </details></div>}
   {!!other.length&&<div className="prime-other">{en?'Other moduli in the selected set':'選択中の組の他の法'}: {other.map(m=><button key={m} type="button" className="prime-used-key" data-prime-other-used={m} aria-pressed={openedModulus===m} onClick={()=>open(m)}><MathText tex={`\\operatorname{mod}\\;${m}`}/></button>)}</div>}
   {!!otherCompared.length&&<div className="prime-other">{en?'Other moduli in the comparison set':'比較する組の他の法'}: {otherCompared.map(m=><button key={m} type="button" className="prime-compare-key" data-prime-other-comparison={m} aria-pressed={openedModulus===m} onClick={()=>open(m)}><MathText tex={`\\operatorname{mod}\\;${m}`}/></button>)}</div>}
   {openedModulus!==null&&<div className="prime-inspection">
@@ -175,8 +223,8 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
     <label>{en?'Construction':'構成'} <select name="prime_construction" value={inspected.id} onChange={e=>setOpenedId(e.target.value)}>{variants.map((c,i)=><option key={c.id} value={c.id}>{i+1}: A ({c.weights.A.join(',')}) / B ({c.weights.B.join(',')}) · {c.products.length}{en?' products':'積'}{used.has(c.id)?' ✓':''}</option>)}</select></label>
     <Expansion key={inspected.id} c={inspected} scope="prime."/>
    </>:null}
-   {formsBy.get(openedModulus)&&<FormRows key={openedModulus} cell={formsBy.get(openedModulus)!} en={en}/>}
-   {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} en={en}/>}
+   {(formsBy.get(openedModulus)??composite?.cell)&&<FormRows key={openedModulus} cell={(formsBy.get(openedModulus)??composite?.cell)!} en={en}/>}
+   {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} maxProducts={openedComposite?compositeLimit:undefined} en={en}/>}
   </div>}
  </details>;
 }

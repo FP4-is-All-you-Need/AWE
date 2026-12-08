@@ -21,15 +21,16 @@ export function FormCard({s,en}:{s:FormSolution;en:boolean}){
    <tr><th>{t('法','Modulus')}</th><td data-no-i18n>{factorText(s.modulus)===String(s.modulus)?String(s.modulus):`${s.modulus} = ${factorText(s.modulus)}`}</td></tr>
    <tr><th>{t('重み','Weights')}</th><td data-no-i18n>A ({s.weights.A.join(', ')}) · B ({s.weights.B.join(', ')})</td></tr>
    <tr><th>{t('積','Products')}</th><td>{s.products.length}</td></tr>
-   <tr><th>{t('面 A / B','Planes A / B')}</th><td>{s.planes.A.length} / {s.planes.B.length}</td></tr>
+   <tr><th>{t('平面 A / B','Planes A / B')}</th><td>{s.planes.A.length} / {s.planes.B.length}</td></tr>
    <tr><th>{t('穴 A / B','Holes A / B')}</th><td>{holes.A||holes.B?`${holes.exact===false?'≤ ':''}${holes.A} / ${holes.B}`:t('なし','none')}</td></tr>
   </tbody></table>
  </div>;
 }
 
 /** Every construction of one modulus in the forms catalog that holds on the shown value sets, as cards, fewest products first.
- Constructions with the same weights but different planes (a Karatsuba sum plane and the schoolbook pairs) are separate cards. */
-export function FormCards({modulus,sets,holes,en}:{modulus:number;sets:string[];holes:boolean;en:boolean}){
+ Constructions with the same weights but different planes (a Karatsuba sum plane and the schoolbook pairs) are separate cards.
+ With maxProducts, only constructions with at most that many products are shown. */
+export function FormCards({modulus,sets,holes,maxProducts,en}:{modulus:number;sets:string[];holes:boolean;maxProducts?:number;en:boolean}){
  const [rows,setRows]=useState<FormSolution[]>(),[error,setError]=useState('');
  const t=(ja:string,english:string)=>en?english:ja;
  useEffect(()=>{let alive=true;setRows(undefined);setError('');
@@ -37,8 +38,8 @@ export function FormCards({modulus,sets,holes,en}:{modulus:number;sets:string[];
    .then(all=>{if(alive)setRows(all.filter(s=>s.modulus===modulus));})
    .catch(e=>{if(alive)setError(e instanceof Error?e.message:String(e));});
   return()=>{alive=false;};},[modulus]);
- const shown=useMemo(()=>(rows??[]).filter(s=>sets.includes(s.plane_sets.A[0])&&(holes||!(s.holes?.A||s.holes?.B)))
-  .sort((a,b)=>a.products.length-b.products.length||(a.planes.A.length+a.planes.B.length)-(b.planes.A.length+b.planes.B.length)||a.id.localeCompare(b.id)),[rows,sets,holes]);
+ const shown=useMemo(()=>(rows??[]).filter(s=>(maxProducts===undefined||s.products.length<=maxProducts)&&sets.includes(s.plane_sets.A[0])&&(holes||!(s.holes?.A||s.holes?.B)))
+  .sort((a,b)=>a.products.length-b.products.length||(a.planes.A.length+a.planes.B.length)-(b.planes.A.length+b.planes.B.length)||a.id.localeCompare(b.id)),[rows,sets,holes,maxProducts]);
  if(error)return <p role="alert">{error}</p>;
  if(!rows)return <p>{t('読み込み中','Loading')}</p>;
  if(!shown.length)return null;
