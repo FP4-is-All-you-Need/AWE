@@ -51,3 +51,21 @@ test('a prime power with no saved set opens the same detail as a saved modulus',
   expect(box!.x+box!.width).toBeLessThanOrEqual(scroll!.x+scroll!.width);
  }
 });
+
+for(const lang of ['ja','en'])test(`prime-power notes follow the selected construction in ${lang}`,async({page})=>{
+ await page.goto('/?lang='+lang);
+ const table=page.locator('.prime-table'),detail=table.locator('.prime-inspection > .construction-detail');
+ await table.locator('[data-prime-modulus="4096"]').click();
+ const weights=detail.locator('[data-limb-weights]');
+ await expect(weights).toContainText(lang==='ja'?'16 項のうち 6 項':'6 of the 16 terms');
+ await expect(weights).toContainText(lang==='ja'?'下位 3 ビット':'low 3 bits');
+ await expect(detail).toContainText(lang==='ja'?'リム列は 2048 通り':'2048 A-side limb tuples');
+ await expect(detail).toContainText(lang==='ja'?'平面の値の組は 4 通り':'4 distinct tuples of plane values');
+ for(const m of [343,729]){
+  await table.locator(`[data-prime-modulus="${m}"]`).click();
+  await expect(detail.locator(':scope > summary')).toContainText(String(m));
+  await expect(detail.locator('.equation')).toContainText('Karatsuba');
+ }
+ await table.locator('[data-prime-modulus="512"]').click();
+ await expect(detail.locator('.equation')).toContainText(lang==='ja'?'直接積':'Multiply the limb pairs');
+});

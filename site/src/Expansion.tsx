@@ -15,9 +15,15 @@ import {Formula,MathText} from './PaperFigures.tsx';
 import {PlaneFlow,SavedPlaneValues} from './PlaneFlow.tsx';
 import {equationTex,holeLabel,residual,type Construction} from './visual.ts';
 import {SourceNote} from './SourceNote.tsx';
+import {primePowerDetail} from './primePowerDetail.ts';
 
 export const linear=(v:number[],s:string)=>v.map((n,i)=>n?`${n<0?'-':'+'}${Math.abs(n)===1?'':Math.abs(n)}${s}_{${i}}`:'').join('').replace(/^\+/,'')||'0';
 type Layout='products'|'compact'|'paper';
+const MODULAR_METHODS={
+ direct:{ja:'リム同士の直接積を使う剰余乗算です。',en:'Multiply the limb pairs directly and reduce their weighted sum.'},
+ folded:{ja:'平面をそれぞれの法で折り返してから掛ける剰余乗算です。',en:'The linear forms are reduced modulo their respective plane moduli before multiplication.'},
+ linear:{ja:'リムの線形式を掛け合わせる剰余乗算です。',en:'The factors are linear forms in the limbs.'},
+};
 const UNRESOLVED:Record<string,[string,string]>={planes_missing:['平面が記録に無い','the planes are not recorded'],folded_planes:['平面を別の法で折り返す構成の','the planes are folded by their own moduli, so the weights and planes alone do not fix them'],no_solution:['記録された積をどう組み合わせても重みの積にならない','no combination of the recorded products gives the product of the weights']};
 /** layout: the expansion view shown until one is chosen; by default compact for four or more limbs, otherwise per product. */
 export function Expansion({c:stored,scope="",layout:initial,limbOrder}:{c:Construction;scope?:string;layout?:Layout;limbOrder?:LimbOrder}){
@@ -31,11 +37,16 @@ export function Expansion({c:stored,scope="",layout:initial,limbOrder}:{c:Constr
  // Limbs kept with weight 0 (a multiple of the modulus) are used in planes; unused ones are left out before display.
  const zeroWeights=c.modulus?(['A','B'] as const).flatMap(side=>c.weights[side].flatMap((w,i)=>w%c.modulus?[]:[`${side.toLowerCase()}_{${i}}`])):[],zeroSides=[...new Set(zeroWeights.map(t=>t[0].toUpperCase()))];
  const equation=equationTex(c,i=>coefficientColor(c,i)),unresolved=stored.additional?.numerators_unresolved;
+ const power=scope==='prime.'||scope==='prime.form.'?primePowerDetail(c):undefined;
+ const en=lang==='en',zero=power?.zero,low=power?.lowBits,example=power?.example;
  const selectPlane=(side:'A'|'B',idx:number)=>{const i=c.products.findIndex(p=>p[side==='A'?'a':'b']===idx);setSelected(i<0?null:i);};
  return <details data-section={scope+'detail.'+c.id} className="construction-detail" open><summary className="selected-mod"><MathText tex={c.modulus?`\\operatorname{mod}\\;${c.modulus}`:'\\text{整数の構成}'}/> の詳細：{c.products.length}積、平面 A {c.faces_a} / B {c.faces_b??'—'}</summary>
  <form name={scope+'limb_order.'+c.id} onSubmit={e=>e.preventDefault()}><label>リムの並び <select name="limb_order" data-url-key={key('limb_order')} value={order} onChange={e=>setOrder(e.target.value as LimbOrder)}><option value="stored">保存順</option><option value="weight">重み順</option><option value="block">ブロック順</option></select></label></form>
  {stored.integer&&<p data-integer-domain>被覆範囲 <MathText tex={`A\\in[${stored.integer.domain.A}],\\quad B\\in[${stored.integer.domain.B}]`}/></p>}
- <p data-limb-weights="true"><MathText tex={`w_{A}=(${c.weights.A.join(',')}),\\quad w_{B}=(${c.weights.B.join(',')})`}/></p>
+ <p data-limb-weights="true"><MathText tex={`w_{A}=(${c.weights.A.join(',')}),\\quad w_{B}=(${c.weights.B.join(',')})`}/>
+  {power&&zero&&<span data-no-i18n> {en?`In the direct expansion, ${power.vanished} of the ${power.total} terms vanish modulo ${c.modulus}. For example, `:`直接展開の ${power.total} 項のうち ${power.vanished} 項は法 ${c.modulus} で消えます。例えば `}<MathText tex={`${zero.wa}\\times ${zero.wb}\\equiv0\\pmod{${c.modulus}}`}/>{en?' eliminates ':' なので '}<MathText tex={`a_{${zero.i}}b_{${zero.j}}`}/>{en?'.':' の項が消えます。'}</span>}
+  {low&&<span data-no-i18n> {en?(low.bits===1?'Only the lowest bit of ':`Only the low ${low.bits} bits of `):''}<MathText tex={`a_{${low.i}}b_{${low.j}}`}/>{en?` ${low.bits===1?'affects':'affect'} the term with weight ${low.weight}.`:` の重みは ${low.weight} なので、この積は下位 ${low.bits} ビットだけで足ります。`}</span>}
+ </p>
  <SourceNote c={stored}/>
  {Number(c.additional?.omitted_limbs)>0&&<p data-omitted-limbs data-no-i18n>{lang==='en'?'Unused limbs are omitted.':'使われないリムを省いて表示しています。'}</p>}
  {zeroWeights.length>0&&<p data-zero-weight={zeroWeights.join(' ')} data-no-i18n>{lang==='en'?<>The weight 0 of <MathText tex={zeroWeights.join(',\\,')}/> stands for a multiple of the modulus. {zeroWeights.length>1?'These limbs do':'This limb does'} not change {zeroSides.join(' or ')} and {zeroWeights.length>1?'are':'is'} used to form planes.</>:<><MathText tex={zeroWeights.join(',\\,')}/> の重み 0 は法の倍数を表します。{zeroWeights.length>1?'これらのリム':'このリム'}は {zeroSides.join('・')} の値を変えず、平面を作るのに使います。</>}</p>}
@@ -43,7 +54,9 @@ export function Expansion({c:stored,scope="",layout:initial,limbOrder}:{c:Constr
  {c.plane_moduli&&<p data-plane-moduli><MathText tex={`m_A=(${c.plane_moduli.A}),\\quad m_B=(${c.plane_moduli.B})`}/></p>}
  {c.limbs_stored&&<p data-limb-storage>{(['A','B'] as const).map(side=><span key={side}>{side}: {c.limbs_stored![side].every(Boolean)?'FP4 格納':<>FP4に格納しないリム <MathText tex={c.limbs_stored![side].flatMap((stored,i)=>stored?[]:[`${side.toLowerCase()}_{${i}}`]).join(',')}/></>} </span>)}</p>}
  {c.correction&&c.canonical?.correction?.source_cost?.correction_rel_mma!==undefined&&<p data-correction-source-cost>補正の費用比（元資料） <MathText tex={`\\times ${c.canonical.correction.source_cost.correction_rel_mma}`}/></p>}
- <p className="equation"><MathText tex={equation}/></p>
+ <p className="equation"><MathText tex={equation}/>
+  {power&&c.planes&&<span data-no-i18n> {power.triple?<>{en?'Modular Karatsuba uses ':'Karatsuba 法と剰余を組み合わせ、'}<MathText tex={power.triple.map(k=>`T_{${k}}`).join(',\\,')}/>{en?' for the two-limb cross terms and two more products for five in total.':' で2リムの交差項をまとめます。ほかの2積と合わせて5積です。'}</>:MODULAR_METHODS[power.method][lang]}</span>}
+ </p>
  {typeof unresolved==='string'&&<p data-numerators-unresolved={unresolved} data-no-i18n>{lang==='en'?<>The coefficients <MathText tex="c_{k}"/> are not recorded and cannot be determined: {UNRESOLVED[unresolved]?.[1]??unresolved}.</>:<>係数 <MathText tex="c_{k}"/> は記録に無く、{UNRESOLVED[unresolved]?.[0]??unresolved}ため決まりません。</>}</p>}
  {!consistent&&<p>{diff===null?'—':`係数式のずれ（行A・列B）：${diff[0].map((_,i)=>diff.map(row=>row[i])).map(r=>'('+r.join(',')+')').join(' ')}`}</p>}
  <form name={scope+'expansion_view.'+c.id} onSubmit={e=>e.preventDefault()}><label>展開図の表示 <select name="expansion_layout" data-url-key={key('expansion_layout')} value={layout} onChange={e=>setLayout(e.target.value==='compact'||e.target.value==='paper'?e.target.value:'products')}><option value="products">積ごと</option><option value="compact">まとめた形</option><option value="paper">{lang==='en'?'As in Figure 2 of arXiv:2609.24519':'arXiv:2609.24519 の図2の形'}</option></select></label></form>
@@ -60,7 +73,9 @@ export function Expansion({c:stored,scope="",layout:initial,limbOrder}:{c:Constr
  <Formula x={x-15} y={top+gridH+9} w={panel-10} h={40} tex={index&&av?`(${linear(av,'a')})`:'A=\\sum_{i} w_{i} a_{i}'} size={20}/>
  <Formula x={x-15} y={top+gridH+46} w={panel-10} h={40} tex={index&&bv?`(${linear(bv,'b')})`:'B=\\sum_{j} w_{j} b_{j}'} size={20}/>
  </g>;})}</svg>}</div>
- <p>穴 {holeLabel(c)}{c.hole_values?.length?`（${c.hole_values.join(', ')}）`:null}。補正：{c.correction?(c.correction.kind==='nearest_shift'&&c.correction.max_abs_shift!==undefined?`近い値へずらす ±${c.correction.max_abs_shift}`:<>補正の種類：<span>{correctionLabel(c.correction.kind)}</span></>):c.carry?'繰り上がり':c.block_shift?'塊ずらし':c.integer?'不要':c.canonical?'不要':'—'}。<MathText tex={'K_{\\max}='+String(c.max_k??'\\text{—}')}/>。</p>
+ <p>穴 {holeLabel(c)}{c.hole_values?.length?`（${c.hole_values.join(', ')}）`:null}。補正：{c.correction?(c.correction.kind==='nearest_shift'&&c.correction.max_abs_shift!==undefined?`近い値へずらす ±${c.correction.max_abs_shift}`:<>補正の種類：<span>{correctionLabel(c.correction.kind)}</span></>):c.carry?'繰り上がり':c.block_shift?'塊ずらし':c.integer?'不要':c.canonical?'不要':'—'}。<MathText tex={'K_{\\max}='+String(c.max_k??'\\text{—}')}/>。
+  {example&&<span data-no-i18n> {en?`Residue 12 has ${example.count} A-side limb tuples satisfying the plane constraints when each limb ranges over ${example.residueLimbs?`0 to ${c.modulus-1}`:'the 15 values of 2×E2M1'}.`:`A 側の各リムを ${example.residueLimbs?`0〜${c.modulus-1} の剰余`:'2×E2M1 の15値'} から選ぶと、平面の格納条件を満たして剰余 12 を表すリム列は ${example.count} 通りです。`}{example.count>1&&(en?` They give ${example.planeTuples} distinct tuples of plane values after applying any plane moduli.`:` 平面ごとの法があればその法で比べると、平面の値の組は ${example.planeTuples} 通りです。`)}</span>}
+ </p>
  {c.correction?.kind==='nearest_shift'&&<p><MathText tex={'AB=A_{0}B_{0}+\\delta_{A} B+A_{0}\\delta_{B}'}/></p>}
  <form name={scope+'expansion.'+c.id} onSubmit={e=>e.preventDefault()}><label>積を選択 <select name="product_index" data-url-key={key('product_index')} value={selected??''} onChange={e=>setSelected(e.target.value===''?null:Number(e.target.value))}><option value="">未選択</option>{c.products.map((_,i)=><option key={i} value={i}>積 {i+1}</option>)}</select></label><label><input type="checkbox" name="plane_values" data-url-key={key('plane_values')} checked={showValues} onChange={e=>{setShowValues(e.target.checked);if(e.target.checked&&selected===null)setSelected(0);}}/> 平面の値 {c.additional?.plane_sets?<span>{[...new Set(Object.values(c.additional.plane_sets as Record<string,string[]>).flat())].join(' / ')}</span>:<MathText tex={'S=2\\times\\mathrm{E2M1}'}/>}</label></form>
  {showValues&&selected!==null&&<div className="selected-values">{(['A','B'] as const).map(side=><SideDetails key={side} c={c} side={side} kind="plane-values" matching={c.products[selected].a===c.products[selected].b}><strong>{translate('{side} 側・積 {index} の平面',lang).replace('{side}',side).replace('{index}',String(selected+1))}</strong><SavedPlaneValues c={c} side={side} plane={c.products[selected][side==='A'?'a':'b']}/></SideDetails>)}</div>}
