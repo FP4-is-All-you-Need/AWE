@@ -23,3 +23,31 @@ for(const width of [1440,390])for(const lang of ['en','ja'])test(`FP4 periodic t
  if(width===390){await table.locator('[data-prime-modulus="157"]').scrollIntoViewIfNeeded();await figure.evaluate(n=>n.scrollLeft=n.scrollWidth);await expect(table.locator('[data-prime-modulus="157"]')).toBeInViewport();}
  await expect(table.locator('.katex-error')).toHaveCount(0);expect(errors).toEqual([]);
 });
+
+test('a prime power with no saved set opens the same detail as a saved modulus',async({page})=>{
+ await page.setViewportSize({width:1400,height:1000});
+ await page.goto('/?lang=ja');
+ const table=page.locator('.prime-table'),detail=table.locator('.prime-inspection > .construction-detail');
+ await table.locator('[data-prime-modulus="13"]').click();
+ const title=detail.locator(':scope > summary');
+ await expect(title).toHaveAttribute('data-section-number',/\d+\.3/);
+ const section=await title.getAttribute('data-section-number');
+ await table.locator('[data-prime-modulus="4096"]').click();
+ await expect(title).toContainText('4096');
+ await expect(title).toHaveAttribute('data-section-number',section!);
+ await expect(table.locator('.prime-set-history > summary')).toContainText('この法を使う組 (0)');
+ const layout=detail.locator('[name=expansion_layout]');
+ await expect(layout).toHaveValue('products');
+ await expect(detail.locator('[name=limb_order]')).toHaveValue('weight');
+ await layout.selectOption('compact');
+ const board=detail.locator('[data-compact-grid="2"]');
+ const column=board.locator('[data-tex="512"]').first(),formula=board.locator('[data-tex^="c_{2}T_{2}="]');
+ await expect(formula).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ const scroll=await detail.locator(':scope > .paper-scroll').boundingBox();
+ for(const item of [column,formula]){
+  const box=await item.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(scroll!.x);
+  expect(box!.x+box!.width).toBeLessThanOrEqual(scroll!.x+scroll!.width);
+ }
+});

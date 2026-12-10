@@ -43,7 +43,7 @@ function FormRows({cell,en}:{cell:FormCell;en:boolean}){
   <tbody>{entries.map(f=><tr key={f.kind+f.id} data-prime-form={f.id} data-kind={f.kind} data-opened={f.id===openedId} onClick={()=>setOpenedId(f.id)}><td><button type="button" className="molecule-select" aria-pressed={f.id===openedId}>{SET_LABEL[f.value_set]??f.value_set}</button></td>
    <td>{f.holes&&(f.holes.A||f.holes.B)?`${f.holes.A} / ${f.holes.B}${f.holes.exact?'':t('(上限)',' (upper bound)')}`:t('なし','none')}</td>
    <td>{f.products}</td><td>{f.planes[0]} / {f.planes[1]}</td></tr>)}</tbody></table>
-  {opened&&<div data-prime-form-expansion={opened.id}>{error?<p role="alert">{error}</p>:built?.id!==opened.id?<p>{t('読み込み中','Loading')}</p>:<Expansion key={built.id} c={built} scope="prime.form."/>}</div>}
+  {opened&&<div data-prime-form-expansion={opened.id}>{error?<p role="alert">{error}</p>:built?.id!==opened.id?<p>{t('読み込み中','Loading')}</p>:<Expansion key={built.id} c={built} scope="prime.form." layout="products" limbOrder="weight"/>}</div>}
  </div>;
 }
 /** Composite moduli whose combined construction in the catalog needs no more products than its prime-power factors
@@ -218,13 +218,13 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
   {!!otherCompared.length&&<div className="prime-other">{en?'Other moduli in the comparison set':'比較する組の他の法'}: {otherCompared.map(m=><button key={m} type="button" className="prime-compare-key" data-prime-other-comparison={m} aria-pressed={openedModulus===m} onClick={()=>open(m)}><MathText tex={`\\operatorname{mod}\\;${m}`}/></button>)}</div>}
   {openedModulus!==null&&<div className="prime-inspection">
    <h3>{en?'Shown: ':'表示中：'}<MathText tex={`\\operatorname{mod}\\;${openedModulus}`}/></h3>
-   {!!usage.length&&<details className="prime-set-history"><summary>{en?'Sets containing this modulus':'この法を使う組'} ({usage.length})</summary>
-    <table><thead><tr>{usage.some(s=>s.engines.length)&&<th>GPU</th>}<th>bit</th><th>K</th><th>{en?'Products':'積'}</th><th>{en?'Moduli':'法'}</th></tr></thead><tbody>{usage.map(s=><tr key={s.id} data-prime-set={s.id} data-engines={s.engines.join(',')}>{usage.some(s=>s.engines.length)&&<td>{s.engines.length?s.engines.join(en?', ':'・'):'—'}</td>}<td>{s.bits}</td><td>{s.k}</td><td>{s.products}</td><td>{s.moduli.join(', ')}</td></tr>)}</tbody></table>
-   </details>}
+   <details className="prime-set-history"><summary>{en?'Sets containing this modulus':'この法を使う組'} ({usage.length})</summary>
+    {usage.length===0?<p>{en?'None':'なし'}</p>:<table><thead><tr>{usage.some(s=>s.engines.length)&&<th>GPU</th>}<th>bit</th><th>K</th><th>{en?'Products':'積'}</th><th>{en?'Moduli':'法'}</th></tr></thead><tbody>{usage.map(s=><tr key={s.id} data-prime-set={s.id} data-engines={s.engines.join(',')}>{usage.some(s=>s.engines.length)&&<td>{s.engines.length?s.engines.join(en?', ':'・'):'—'}</td>}<td>{s.bits}</td><td>{s.k}</td><td>{s.products}</td><td>{s.moduli.join(', ')}</td></tr>)}</tbody></table>}
+   </details>
    {inspected?<>
     <div className="prime-variants">{weightVariants(variants).map(v=>{const c=v.items.find(c=>used.has(c.id))??v.items[0],style=miniWeightStyle(c,'A',Math.min(1,c.weights.A.length-1));return <button key={v.key} type="button" data-weight-variant={v.key} data-used-variant={v.items.some(c=>used.has(c.id))} aria-pressed={v.items.some(c=>c.id===inspected.id)} style={{background:style.background,color:style.ink}} onClick={()=>setOpenedId(c.id)}><MathText tex={`w_{A}=(${c.weights.A.join(',')}),\\;w_{B}=(${c.weights.B.join(',')})`}/>{v.items.some(c=>used.has(c.id))?' ✓':''}</button>;})}</div>
     <label>{en?'Construction':'構成'} <select name="prime_construction" value={inspected.id} onChange={e=>setOpenedId(e.target.value)}>{variants.map((c,i)=><option key={c.id} value={c.id}>{i+1}: A ({c.weights.A.join(',')}) / B ({c.weights.B.join(',')}) · {c.products.length}{en?' products':'積'}{used.has(c.id)?' ✓':''}</option>)}</select></label>
-    <Expansion key={inspected.id} c={inspected} scope="prime."/>
+    <Expansion key={inspected.id} c={inspected} scope="prime." layout="products" limbOrder="weight"/>
    </>:null}
    {(openedPower!==null?composite?.cell:formsBy.get(openedModulus)??composite?.cell)&&<FormRows key={openedModulus} cell={(openedPower!==null?composite?.cell:formsBy.get(openedModulus)??composite?.cell)!} en={en}/>}
    {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} maxProducts={openedComposite||openedPower!==null?compositeLimit:undefined} en={en}/>}

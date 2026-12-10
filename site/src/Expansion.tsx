@@ -20,10 +20,10 @@ export const linear=(v:number[],s:string)=>v.map((n,i)=>n?`${n<0?'-':'+'}${Math.
 type Layout='products'|'compact'|'paper';
 const UNRESOLVED:Record<string,[string,string]>={planes_missing:['平面が記録に無い','the planes are not recorded'],folded_planes:['平面を別の法で折り返す構成の','the planes are folded by their own moduli, so the weights and planes alone do not fix them'],no_solution:['記録された積をどう組み合わせても重みの積にならない','no combination of the recorded products gives the product of the weights']};
 /** layout: the expansion view shown until one is chosen; by default compact for four or more limbs, otherwise per product. */
-export function Expansion({c:stored,scope="",layout:initial}:{c:Construction;scope?:string;layout?:Layout}){
+export function Expansion({c:stored,scope="",layout:initial,limbOrder}:{c:Construction;scope?:string;layout?:Layout;limbOrder?:LimbOrder}){
  const dimensions=useContext(DimensionContext),lang=useLanguage();
  const key=(name:string)=>scope+name+'.'+stored.id;
- const {order,setOrder,view:c}=useLimbOrder(stored,scope),blocks=blockPairs(c);
+ const {order,setOrder,view:c}=useLimbOrder(stored,scope,limbOrder),blocks=blockPairs(c);
  const [selected,setSelected]=useParameter<number|null>(key('product_index'),null,r=>r===''?null:bounded(r,0,c.products.length-1,0),v=>v===null?'':String(v)),[showValues,setShowValues]=useParameter(key('plane_values'),false,r=>r==='1',v=>v?'1':'0');
  const [layout,setLayout]=useParameter<Layout>(key('expansion_layout'),initial??(Math.max(c.weights.A.length,c.weights.B.length)>=4?'compact':'products'),r=>r==='compact'||r==='paper'?r:'products');
  const n=c.weights.B.length,m=c.weights.A.length,cell=54,gap=54,gridW=n*cell,gridH=m*cell,panel=Math.max(gridW,150)+gap,top=65;
