@@ -126,9 +126,12 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
  const savedVariants=table.byModulus.get(shownModulus??0)??all.filter(c=>c.modulus===shownModulus);
  // A composite modulus of the list below has no saved construction; its constructions come from the forms catalog.
  // A composite modulus shows only the constructions with no more products than its factors separately and the base-13 reference.
+ // A prime power with no saved construction takes the same path; it shows the constructions with no more products than
+ // the base-13 reference.
  const openedComposite=openedModulus===null?undefined:composites.find(c=>c.m===openedModulus);
- const compositeLimit=useMemo(()=>openedComposite?Math.min(openedComposite.sum,base13ModProducts(openedComposite.m)):Infinity,[openedComposite]);
- const composite=useFormConstructions(openedComposite?openedComposite.m:null,shownSets||undefined,withHoles,compositeLimit);
+ const openedPower=openedModulus!==null&&!openedComposite&&!savedVariants.length&&formsBy.has(openedModulus)?openedModulus:null;
+ const compositeLimit=useMemo(()=>openedComposite?Math.min(openedComposite.sum,base13ModProducts(openedComposite.m)):openedPower!==null?base13ModProducts(openedPower):Infinity,[openedComposite,openedPower]);
+ const composite=useFormConstructions(openedComposite?openedComposite.m:openedPower,shownSets||undefined,withHoles,compositeLimit);
  const variants=savedVariants.length?savedVariants:composite?.list??[];
  const inspected=variants.find(c=>c.id===openedId)??variants.find(c=>used.has(c.id))??variants[0];
  const cells=table.columns.flatMap(c=>c.powers),shown=new Set(cells.map(p=>p.modulus));
@@ -223,8 +226,8 @@ export function PrimeTable({records,lane,selectedConstruction,sets=[],comparison
     <label>{en?'Construction':'構成'} <select name="prime_construction" value={inspected.id} onChange={e=>setOpenedId(e.target.value)}>{variants.map((c,i)=><option key={c.id} value={c.id}>{i+1}: A ({c.weights.A.join(',')}) / B ({c.weights.B.join(',')}) · {c.products.length}{en?' products':'積'}{used.has(c.id)?' ✓':''}</option>)}</select></label>
     <Expansion key={inspected.id} c={inspected} scope="prime."/>
    </>:null}
-   {(formsBy.get(openedModulus)??composite?.cell)&&<FormRows key={openedModulus} cell={(formsBy.get(openedModulus)??composite?.cell)!} en={en}/>}
-   {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} maxProducts={openedComposite?compositeLimit:undefined} en={en}/>}
+   {(openedPower!==null?composite?.cell:formsBy.get(openedModulus)??composite?.cell)&&<FormRows key={openedModulus} cell={(openedPower!==null?composite?.cell:formsBy.get(openedModulus)??composite?.cell)!} en={en}/>}
+   {withForms&&shownSets&&<FormCards key={'cards'+openedModulus} modulus={openedModulus} sets={shownSets} holes={withHoles} maxProducts={openedComposite||openedPower!==null?compositeLimit:undefined} en={en}/>}
   </div>}
  </details>;
 }
